@@ -46,7 +46,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         if: steps.secretos.outputs.listo == 'true'
         with:
           node-version: "24"

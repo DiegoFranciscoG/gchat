@@ -43,15 +43,27 @@ describe("vitrina", () => {
     );
   });
 
-  it("inicio: categorías, etiquetas y bloque para agentes", async () => {
+  it("inicio: portada, menú de categorías, fotos y enlaces para agentes", async () => {
     const { app } = await appConCatalogo();
     const html = await (await app(get("/"))).text();
     expect(html).toContain('aria-label="Categorías"');
-    expect(html).toContain('href="#cat-tortas"');
-    expect(html).toContain("opciones</span>");
+    expect(html).toContain('href="/#cat-tortas"');
+    expect(html).toContain('class="portada-foto"');
+    expect(html).toContain('property="og:image"');
+    expect(html).toContain("images.unsplash.com/photo-1505253599537");
+    expect(html).toContain("2 opciones</span>");
     expect(html).toContain('href="/.well-known/ucp"');
+    expect(html).not.toMatch(/<svg/);
     const busqueda = await (await app(get("/?q=morocho"))).text();
     expect(busqueda).not.toContain('aria-label="Categorías"');
     expect(busqueda).toContain("Ver todo");
+  });
+
+  it("ficha: productos relacionados de la misma categoría, sin repetir el actual", async () => {
+    const { app } = await appConCatalogo();
+    const html = await (await app(get("/p/pan-de-yuca"))).text();
+    expect(html).toContain("También te puede gustar");
+    expect(html).toContain('href="/p/cachitos"');
+    expect(html).not.toContain('<li class="producto-tarjeta"><a href="/p/pan-de-yuca"');
   });
 });

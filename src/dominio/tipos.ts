@@ -21,6 +21,8 @@ export interface Negocio {
   direccion: string;
   horario: HorarioDia[];
   moneda: string; // ISO 4217
+  /** Foto de portada de la vitrina (https) o "" si no hay. Negocios guardados antes no la traen. */
+  portada?: string;
 }
 
 export interface Variante {

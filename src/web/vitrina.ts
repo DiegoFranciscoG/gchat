@@ -64,11 +64,6 @@ export function iniciales(titulo: string): string {
   return `${primera[0] ?? ""}${segunda[0] ?? ""}`.toUpperCase();
 }
 
-/** Tono estable (0 a 5) por categoría, para dar color sin estilos en línea. */
-function tono(texto: string): number {
-  return Number.parseInt(huella(texto).slice(-4), 16) % 6;
-}
-
 function tienda(n: Negocio, config: Config) {
   return {
     "@type": "Store",
@@ -76,6 +71,7 @@ function tienda(n: Negocio, config: Config) {
     name: n.nombre,
     description: n.descripcion || undefined,
     url: `${config.urlBase}/`,
+    image: n.portada || undefined,
     telephone: `+${n.whatsapp}`,
     currenciesAccepted: n.moneda,
     address: {
@@ -118,20 +114,12 @@ function productoLd(p: Producto, n: Negocio, config: Config) {
   };
 }
 
-const ICONO = {
-  chat: '<svg class="icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3C6.9 3 3 6.6 3 11c0 2.3 1 4.3 2.7 5.8L5 21l4.3-2.1c.9.2 1.8.3 2.7.3 5.1 0 9-3.6 9-8.1S17.1 3 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
-  reloj:
-    '<svg class="icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-  lugar:
-    '<svg class="icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
-  pago: '<svg class="icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="6" width="18" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18" stroke="currentColor" stroke-width="1.8"/></svg>',
-  lupa: '<svg class="icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-  flecha:
-    '<svg class="icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-};
-
 function anclaCategoria(cat: string): string {
   return `cat-${slug(cat) || "otros"}`;
+}
+
+function enlaceProducto(p: Producto): string {
+  return `/p/${encodeURIComponent(p.handle)}`;
 }
 
 function pagina(
@@ -142,7 +130,6 @@ function pagina(
   ld: unknown,
   canonica: string,
 ): string {
-  const lugar = n ? [n.ciudad, n.provincia].filter(Boolean).join(", ") : "";
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -152,36 +139,85 @@ function pagina(
 <title>${h(titulo)}</title>
 <meta name="description" content="${h(descripcion.slice(0, 160))}">
 <link rel="canonical" href="${h(canonica)}">
+<meta property="og:title" content="${h(titulo)}">
+<meta property="og:description" content="${h(descripcion.slice(0, 200))}">
+${n?.portada ? `<meta property="og:image" content="${h(n.portada)}">` : ""}
 <link rel="preload" href="${RUTA_FUENTE}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/estilos.css?v=${VERSION_ESTILOS}">
 <script type="application/ld+json">${jsonParaScript({ "@context": "https://schema.org", "@graph": ld })}</script>
 </head>
 <body>
 ${cuerpo}
-<footer class="pie">
-  <div class="contenedor pie-in">
-    <p>${n ? `${h(n.nombre)}${lugar ? ` · ${h(lugar)}` : ""}` : "GChat"}</p>
-    <p>Catálogo publicado con GChat · <a href="/llms.txt">Para agentes de IA</a></p>
-  </div>
-</footer>
+${n ? pie(n) : ""}
 </body>
 </html>`;
 }
 
-function barra(n: Negocio): string {
-  return `<header class="barra">
-  <div class="contenedor barra-in">
-    <a class="marca" href="/"><span class="marca-logo" aria-hidden="true">${h(iniciales(n.nombre))}</span><span class="marca-nombre">${h(n.nombre)}</span></a>
-    <a class="boton boton-chico" href="${h(enlaceWhatsapp(n.whatsapp))}" rel="noopener">${ICONO.chat}<span class="solo-ancho">Escribir por WhatsApp</span><span class="solo-angosto">WhatsApp</span></a>
+function aviso(): string {
+  return '<div class="aviso-superior">Pedidos por WhatsApp · Pago directo con el negocio</div>';
+}
+
+function cabecera(n: Negocio, categorias: string[]): string {
+  const nav = categorias.length
+    ? `<nav class="menu" aria-label="Categorías">${categorias
+        .map((c) => `<a href="/#${anclaCategoria(c)}">${h(c)}</a>`)
+        .join("")}</nav>`
+    : "";
+  return `${aviso()}
+<header class="cabecera">
+  <div class="contenedor cabecera-in">
+    <a class="marca" href="/">${h(n.nombre)}</a>
+    ${nav}
+    <a class="boton boton-chico" href="${h(enlaceWhatsapp(n.whatsapp))}" rel="noopener">Pedir por WhatsApp</a>
   </div>
 </header>`;
 }
 
-function portadaProducto(p: Producto, clase: string): string {
-  const t = `tono-${tono(p.categoria ?? p.titulo)}`;
+function pie(n: Negocio): string {
+  const lugar = [n.direccion, n.ciudad, n.provincia].filter(Boolean).join(", ");
+  const horario = n.horario.length
+    ? `<ul>${horarioTexto(n)
+        .split(" · ")
+        .map((l) => `<li>${h(l)}</li>`)
+        .join("")}</ul>`
+    : "<p>Consulta por WhatsApp</p>";
+  const telefono = `+${n.whatsapp}`;
+  return `<footer class="pie">
+  <div class="contenedor pie-columnas">
+    <div class="pie-marca">
+      <p class="pie-nombre">${h(n.nombre)}</p>
+      ${n.descripcion ? `<p>${h(n.descripcion)}</p>` : ""}
+    </div>
+    <div>
+      <h2>Horario</h2>
+      ${horario}
+    </div>
+    <div>
+      <h2>Contacto</h2>
+      <ul>
+        ${lugar ? `<li>${h(lugar)}</li>` : ""}
+        <li><a href="${h(enlaceWhatsapp(n.whatsapp))}" rel="noopener">WhatsApp ${h(telefono)}</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Para asistentes de IA</h2>
+      <ul>
+        <li><a href="/.well-known/ucp">Perfil UCP</a></li>
+        <li><a href="/llms.txt">llms.txt</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="contenedor pie-legal">
+    <p>© ${new Date().getUTCFullYear()} ${h(n.nombre)}</p>
+    <p>Catálogo publicado con GChat</p>
+  </div>
+</footer>`;
+}
+
+function foto(p: Producto, clase: string, ancho: number, alto: number, prioridad = false): string {
   return p.imagenUrl
-    ? `<span class="${clase} ${t}"><img src="${h(p.imagenUrl)}" alt="${h(p.titulo)}" loading="lazy" width="640" height="480"></span>`
-    : `<span class="${clase} ${t}" aria-hidden="true"><span class="iniciales">${h(iniciales(p.titulo))}</span></span>`;
+    ? `<span class="${clase}"><img src="${h(p.imagenUrl)}" alt="${h(p.titulo)}" width="${ancho}" height="${alto}"${prioridad ? "" : ' loading="lazy"'} decoding="async"></span>`
+    : `<span class="${clase} sin-foto" aria-hidden="true"><span>${h(iniciales(p.titulo))}</span></span>`;
 }
 
 function tarjeta(p: Producto, n: Negocio): string {
@@ -189,22 +225,15 @@ function tarjeta(p: Producto, n: Negocio): string {
   const precios = p.variantes.map((v) => v.precioCentavos);
   const min = Math.min(...precios);
   const varias = new Set(precios).size > 1;
-  const etiqueta = agotado
-    ? '<span class="etiqueta etiqueta-agotado">Agotado</span>'
-    : p.variantes.length > 1
-      ? `<span class="etiqueta">${p.variantes.length} opciones</span>`
-      : "";
-  return `<li class="tarjeta${agotado ? " agotado" : ""}">
-  <a href="/p/${encodeURIComponent(p.handle)}">
-    ${portadaProducto(p, "tarjeta-portada")}
-    <span class="tarjeta-cuerpo">
-      <span class="nombre">${h(p.titulo)}</span>
-      ${p.descripcion ? `<span class="resumen">${h(p.descripcion)}</span>` : ""}
-      <span class="tarjeta-pie">
-        <span class="precio">${varias ? '<span class="desde">desde</span> ' : ""}${h(formatearCentavos(min, n.moneda))}</span>
-        ${etiqueta}
-      </span>
+  return `<li class="producto-tarjeta${agotado ? " agotado" : ""}">
+  <a href="${enlaceProducto(p)}">
+    <span class="tarjeta-media">
+      ${foto(p, "tarjeta-foto", 600, 750)}
+      ${agotado ? '<span class="sello">Agotado</span>' : ""}
     </span>
+    <span class="tarjeta-nombre">${h(p.titulo)}</span>
+    ${p.descripcion ? `<span class="tarjeta-resumen">${h(p.descripcion)}</span>` : ""}
+    <span class="tarjeta-precio">${varias ? "Desde " : ""}${h(formatearCentavos(min, n.moneda))}${p.variantes.length > 1 ? `<span class="tarjeta-opciones">${p.variantes.length} opciones</span>` : ""}</span>
   </a>
 </li>`;
 }
@@ -226,65 +255,52 @@ export function paginaInicio(
       ([cat, lista]) => `<section class="seccion" id="${anclaCategoria(cat)}">
   <div class="seccion-cab">
     <h2>${h(cat)}</h2>
-    <span class="cuenta">${lista.length} producto${lista.length === 1 ? "" : "s"}</span>
+    <p>${lista.length} producto${lista.length === 1 ? "" : "s"}</p>
   </div>
   <ul class="rejilla">${lista.map((p) => tarjeta(p, n)).join("")}</ul>
 </section>`,
     )
     .join("\n");
-  const categorias =
-    !busqueda && grupos.size > 1
-      ? `<nav class="categorias" aria-label="Categorías"><div class="contenedor categorias-in">${[
-          ...grupos.entries(),
-        ]
-          .map(
-            ([cat, lista]) =>
-              `<a href="#${anclaCategoria(cat)}">${h(cat)} <span>${lista.length}</span></a>`,
-          )
-          .join("")}</div></nav>`
-      : "";
   const vacio = busqueda
-    ? `<div class="vacio"><p><strong>No encontramos "${h(busqueda)}".</strong></p><p>Escríbenos por WhatsApp y te ayudamos, o <a href="/">mira todo el catálogo</a>.</p></div>`
-    : '<div class="vacio"><p>El catálogo todavía está vacío.</p></div>';
+    ? `<div class="vacio"><p class="vacio-titulo">No encontramos "${h(busqueda)}"</p><p>Prueba con otra palabra o <a href="/">mira todo el catálogo</a>. También puedes preguntar por WhatsApp.</p></div>`
+    : '<div class="vacio"><p class="vacio-titulo">El catálogo todavía está vacío</p></div>';
   const lugar = [n.ciudad, n.provincia].filter(Boolean).join(", ");
   const horario = horarioTexto(n);
-  const cuerpo = `${barra(n)}
-<section class="portada">
-  <div class="contenedor">
-    ${lugar ? `<p class="ceja">${ICONO.lugar}${h(lugar)}</p>` : ""}
+  const portada = `<section class="portada${n.portada ? " con-foto" : ""}">
+  ${n.portada ? `<img class="portada-foto" src="${h(n.portada)}" alt="" width="1800" height="1000" fetchpriority="high">` : ""}
+  <div class="contenedor portada-in">
+    ${lugar ? `<p class="portada-lugar">${h(lugar)}</p>` : ""}
     <h1>${h(n.nombre)}</h1>
-    ${n.descripcion ? `<p class="intro">${h(n.descripcion)}</p>` : ""}
-    <ul class="datos">
-      ${horario ? `<li>${ICONO.reloj}${h(horario)}</li>` : ""}
-      <li>${ICONO.chat}Pedidos por WhatsApp</li>
-      <li>${ICONO.pago}Pago directo con el negocio</li>
-    </ul>
-    <form class="buscar" method="get" action="/" role="search">
-      <label class="oculto" for="q">Buscar en el catálogo</label>
-      ${ICONO.lupa}
-      <input id="q" name="q" type="search" value="${h(busqueda)}" maxlength="200" placeholder="Buscar productos, ej.: torta">
-      <button type="submit">Buscar</button>
-    </form>
+    ${n.descripcion ? `<p class="portada-texto">${h(n.descripcion)}</p>` : ""}
+    <div class="portada-acciones">
+      <a class="boton boton-claro" href="#catalogo">Ver productos</a>
+      <a class="boton" href="${h(enlaceWhatsapp(n.whatsapp))}" rel="noopener">Escribir por WhatsApp</a>
+    </div>
   </div>
 </section>
-${categorias}
-<main class="contenedor catalogo">
-  ${busqueda ? `<p class="conteo">${total} resultado${total === 1 ? "" : "s"} para "${h(busqueda)}" · <a href="/">Ver todo</a></p>` : ""}
-  ${productos.length ? secciones : vacio}
-</main>
-<section class="agentes">
-  <div class="contenedor agentes-in">
-    <div>
-      <p class="ceja">Para asistentes de IA</p>
-      <h2>Este catálogo también responde a ChatGPT, Gemini y otros agentes</h2>
-      <p>Los agentes pueden buscar productos, ver precios y armar el pedido por WhatsApp con el perfil UCP y el servidor MCP de este negocio.</p>
-    </div>
-    <ul class="enlaces-agentes">
-      <li><a href="/.well-known/ucp">Perfil UCP ${ICONO.flecha}</a></li>
-      <li><a href="/llms.txt">llms.txt ${ICONO.flecha}</a></li>
-    </ul>
+<section class="datos" aria-label="Información del negocio">
+  <div class="contenedor datos-in">
+    ${horario ? `<div><p class="dato-titulo">Horario</p><p>${h(horario)}</p></div>` : ""}
+    <div><p class="dato-titulo">Pedidos</p><p>Por WhatsApp, con el pedido ya escrito</p></div>
+    <div><p class="dato-titulo">Pago</p><p>Se acuerda directamente con el negocio</p></div>
   </div>
 </section>`;
+  const cuerpo = `${cabecera(n, busqueda ? [] : [...grupos.keys()])}
+<main>
+  ${busqueda ? "" : portada}
+  <div class="contenedor catalogo" id="catalogo">
+    <div class="catalogo-cab">
+      <h2>${busqueda ? "Resultados" : "Catálogo"}</h2>
+      <form class="buscar" method="get" action="/" role="search">
+        <label class="oculto" for="q">Buscar en el catálogo</label>
+        <input id="q" name="q" type="search" value="${h(busqueda)}" maxlength="200" placeholder="Buscar productos">
+        <button type="submit">Buscar</button>
+      </form>
+    </div>
+    ${busqueda ? `<p class="conteo">${total} resultado${total === 1 ? "" : "s"} para "${h(busqueda)}" · <a href="/">Ver todo</a></p>` : ""}
+    ${productos.length ? secciones : vacio}
+  </div>
+</main>`;
   const ld = [
     tienda(n, config),
     {
@@ -292,7 +308,7 @@ ${categorias}
       itemListElement: productos.map((p, i) => ({
         "@type": "ListItem",
         position: i + 1,
-        url: `${config.urlBase}/p/${encodeURIComponent(p.handle)}`,
+        url: `${config.urlBase}${enlaceProducto(p)}`,
       })),
     },
   ];
@@ -307,7 +323,12 @@ ${categorias}
   );
 }
 
-export function paginaProducto(n: Negocio, p: Producto, config: Config): string {
+export function paginaProducto(
+  n: Negocio,
+  p: Producto,
+  config: Config,
+  relacionados: Producto[] = [],
+): string {
   const filas = p.variantes
     .map((v) => {
       const enlace = enlaceWhatsapp(
@@ -318,36 +339,52 @@ export function paginaProducto(n: Negocio, p: Producto, config: Config): string 
           n.moneda,
         ),
       );
-      return `<li class="variante${v.disponible ? "" : " agotado"}">
-  <span class="variante-datos">
-    <span class="variante-nombre">${v.opciones.length ? h(v.titulo) : "Precio"}</span>
-    <strong class="variante-precio">${h(formatearCentavos(v.precioCentavos, n.moneda))}</strong>
+      return `<li class="opcion${v.disponible ? "" : " agotado"}">
+  <span class="opcion-datos">
+    <span class="opcion-nombre">${v.opciones.length ? h(v.titulo) : h(p.titulo)}</span>
+    <span class="opcion-precio">${h(formatearCentavos(v.precioCentavos, n.moneda))}</span>
   </span>
-  ${v.disponible ? `<a class="boton" href="${h(enlace)}" rel="noopener">${ICONO.chat}Pedir por WhatsApp</a>` : '<span class="etiqueta etiqueta-agotado">Agotado</span>'}
+  ${v.disponible ? `<a class="boton" href="${h(enlace)}" rel="noopener">Pedir por WhatsApp</a>` : '<span class="opcion-agotado">Agotado</span>'}
 </li>`;
     })
     .join("\n");
   const horario = horarioTexto(n);
-  const cuerpo = `${barra(n)}
-<main class="contenedor producto">
-  <nav class="migas" aria-label="Ruta"><a href="/">Catálogo</a>${p.categoria ? `<span aria-hidden="true">/</span><a href="/#${anclaCategoria(p.categoria)}">${h(p.categoria)}</a>` : ""}</nav>
-  <div class="detalle">
-    ${portadaProducto(p, "detalle-portada")}
-    <div class="detalle-info">
-      ${p.categoria ? `<p class="ceja">${h(p.categoria)}</p>` : ""}
+  const otros = relacionados.filter((r) => r.id !== p.id).slice(0, 4);
+  const cuerpo = `${cabecera(n, [])}
+<main class="contenedor ficha">
+  <nav class="migas" aria-label="Ruta"><a href="/">Inicio</a><span aria-hidden="true">/</span>${p.categoria ? `<a href="/#${anclaCategoria(p.categoria)}">${h(p.categoria)}</a><span aria-hidden="true">/</span>` : ""}<span aria-current="page">${h(p.titulo)}</span></nav>
+  <div class="ficha-grid">
+    ${foto(p, "ficha-foto", 1000, 1250, true)}
+    <div class="ficha-info">
+      ${p.categoria ? `<p class="ficha-categoria">${h(p.categoria)}</p>` : ""}
       <h1>${h(p.titulo)}</h1>
-      <p class="precio-grande">${h(rangoPrecio(p, n.moneda))}</p>
-      ${p.descripcion ? `<p class="descripcion">${h(p.descripcion)}</p>` : ""}
-      ${p.variantes.length > 1 ? '<h2 class="sub">Elige una opción</h2>' : ""}
-      <ul class="variantes">${filas}</ul>
-      <div class="aviso">
-        ${ICONO.chat}
-        <p>El pedido se confirma y se paga directamente con ${h(n.nombre)} por WhatsApp.${horario ? ` Atienden ${h(horario)}.` : ""}</p>
+      <p class="ficha-precio">${h(rangoPrecio(p, n.moneda))}</p>
+      ${p.descripcion ? `<p class="ficha-descripcion">${h(p.descripcion)}</p>` : ""}
+      <h2 class="ficha-sub">${p.variantes.length > 1 ? "Opciones" : "Pedido"}</h2>
+      <ul class="opciones">${filas}</ul>
+      <div class="detalles">
+        <details open>
+          <summary>Cómo pedir</summary>
+          <p>Toca "Pedir por WhatsApp" en la opción que quieras. Se abre WhatsApp con el pedido ya escrito para ${h(n.nombre)}; solo tienes que enviarlo.</p>
+        </details>
+        <details>
+          <summary>Pago y entrega</summary>
+          <p>El pago y la entrega se acuerdan directamente con el negocio por WhatsApp.</p>
+        </details>
+        ${horario ? `<details><summary>Horario de atención</summary><p>${h(horario)}</p></details>` : ""}
       </div>
     </div>
   </div>
+  ${
+    otros.length
+      ? `<section class="relacionados">
+    <div class="seccion-cab"><h2>También te puede gustar</h2></div>
+    <ul class="rejilla">${otros.map((r) => tarjeta(r, n)).join("")}</ul>
+  </section>`
+      : ""
+  }
 </main>`;
-  const url = `${config.urlBase}/p/${encodeURIComponent(p.handle)}`;
+  const url = `${config.urlBase}${enlaceProducto(p)}`;
   return pagina(
     n,
     `${p.titulo} · ${n.nombre}`,
@@ -359,7 +396,7 @@ export function paginaProducto(n: Negocio, p: Producto, config: Config): string 
 }
 
 export function paginaNoEncontrada(): string {
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>No encontrado</title><link rel="stylesheet" href="/estilos.css?v=${VERSION_ESTILOS}"></head><body><main class="contenedor no-encontrado"><p class="ceja">Error 404</p><h1>No encontramos esa página</h1><p><a class="boton" href="/">Volver al catálogo</a></p></main></body></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>No encontrado</title><link rel="stylesheet" href="/estilos.css?v=${VERSION_ESTILOS}"></head><body><main class="contenedor no-encontrado"><p class="ficha-categoria">Error 404</p><h1>No encontramos esa página</h1><p><a class="boton" href="/">Volver al catálogo</a></p></main></body></html>`;
 }
 
 /** llms.txt: resumen en Markdown para agentes que leen la web (propuesta llmstxt.org). */
@@ -406,112 +443,117 @@ ${urls.map((u) => `  <url><loc>${h(u)}</loc></url>`).join("\n")}
 export const RUTA_FUENTE = "/fuentes/plus-jakarta-sans.woff2";
 
 /**
- * Estilos de la vitrina: limpio y sobrio (fondo claro, tarjetas blancas, un solo acento verde para
- * pedir por WhatsApp), con modo oscuro automático. Sin estilos en línea (la CSP solo permite 'self').
+ * Estilos de la vitrina, con aspecto de tienda en línea: fondo blanco, fotos grandes, tipografía
+ * única (Plus Jakarta Sans), un solo color de acción (verde, para pedir por WhatsApp) y pie oscuro.
+ * Modo oscuro automático. Sin íconos ni estilos en línea (la CSP solo permite 'self').
  */
 export const ESTILOS = `@font-face{font-family:"Plus Jakarta Sans";src:url(${RUTA_FUENTE}) format("woff2");font-weight:200 800;font-style:normal;font-display:swap}
-:root{--fondo:#f6f6f3;--superficie:#fff;--superficie-2:#f0f0ec;--texto:#15171c;--suave:#5c6170;--tenue:#8a8f9c;--borde:#e6e5df;--acento:#0d7a44;--acento-hover:#0a6638;--acento-texto:#fff;--acento-suave:#e5f3ea;--sombra:0 1px 2px rgba(21,23,28,.05),0 8px 24px -12px rgba(21,23,28,.12);--radio:18px;--radio-chico:12px
-;--t0:#fde9db;--t0i:#9a4a17;--t1:#e5ebfc;--t1i:#2f47a3;--t2:#e2f3e8;--t2i:#1d6b3e;--t3:#fbe5ee;--t3i:#9b2e5b;--t4:#fdf1c7;--t4i:#7f6200;--t5:#ece6fb;--t5i:#5a3aa6;--banda:#15171c;--banda-texto:#f6f6f3;--banda-borde:rgba(246,246,243,.28)}
-@media (prefers-color-scheme:dark){:root{--fondo:#0f1012;--superficie:#17181b;--superficie-2:#1e2024;--texto:#eef0f3;--suave:#a5aab4;--tenue:#7b808b;--borde:#272a30;--acento:#3fcf82;--acento-hover:#5ad995;--acento-texto:#06180d;--acento-suave:#15291e;--sombra:0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6)
-;--t0:#2b1f17;--t0i:#f4b088;--t1:#1b2133;--t1i:#9db1f5;--t2:#162a1f;--t2i:#86d7a5;--t3:#2c1a23;--t3i:#f0a0c2;--t4:#2a2512;--t4i:#e9cf6a;--t5:#221c33;--t5i:#c2adf3;--banda:#1b2a21;--banda-texto:#eef0f3;--banda-borde:rgba(238,240,243,.22)}}
+:root{--fondo:#fff;--suave:#f5f4f1;--texto:#141414;--gris:#5e5e5e;--tenue:#8a8a8a;--linea:#e7e6e3;--accion:#0d7a44;--accion-hover:#0a6638;--accion-texto:#fff;--pie:#141414;--pie-texto:#ededed;--pie-tenue:#9a9a9a;--pie-linea:#2b2b2b}
+@media (prefers-color-scheme:dark){:root{--fondo:#0f0f0f;--suave:#181818;--texto:#f2f2f2;--gris:#aaa;--tenue:#7c7c7c;--linea:#262626;--accion:#38c97b;--accion-hover:#55d38f;--accion-texto:#04150b;--pie:#080808;--pie-texto:#e8e8e8;--pie-tenue:#8a8a8a;--pie-linea:#222}}
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:76px}
-body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fondo);color:var(--texto);line-height:1.55;font-size:16px;-webkit-font-smoothing:antialiased}
-a{color:inherit}img{max-width:100%;display:block}
-h1,h2{letter-spacing:-.025em;line-height:1.15;margin:0}
-.contenedor{width:100%;max-width:1160px;margin:0 auto;padding:0 20px}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:88px}
+body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fondo);color:var(--texto);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:inherit}img{display:block;max-width:100%}
+h1,h2,p{margin:0}h1,h2{line-height:1.1;letter-spacing:-.02em}
+.contenedor{width:100%;max-width:1280px;margin:0 auto;padding:0 32px}
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.icono{width:18px;height:18px;flex:none}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--acento);outline-offset:2px;border-radius:8px}
-.boton{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:999px;background:var(--acento);color:var(--acento-texto);text-decoration:none;font-weight:700;font-size:.95rem;white-space:nowrap;transition:background .15s}
-.boton:hover{background:var(--acento-hover)}
-.boton-chico{padding:9px 16px;font-size:.9rem}
-.solo-angosto{display:none}
-.barra{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--fondo) 85%,transparent);backdrop-filter:saturate(180%) blur(12px);-webkit-backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid var(--borde)}
-.barra-in{display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px}
-.marca{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;letter-spacing:-.02em;min-width:0}
-.marca-logo{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--texto);color:var(--fondo);font-size:.85rem;font-weight:800;flex:none}
-.marca-nombre{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.portada{padding:56px 0 40px}
-.ceja{display:flex;align-items:center;gap:6px;margin:0 0 12px;color:var(--suave);font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.ceja .icono{width:16px;height:16px}
-.portada h1{font-size:clamp(2.4rem,6vw,4.25rem);font-weight:800;max-width:14ch}
-.intro{margin:16px 0 0;max-width:60ch;font-size:1.125rem;color:var(--suave)}
-.datos{list-style:none;padding:0;margin:24px 0 0;display:flex;flex-wrap:wrap;gap:8px}
-.datos li{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--borde);border-radius:999px;background:var(--superficie);font-size:.9rem;font-weight:600;color:var(--suave)}
-.datos .icono{width:16px;height:16px;color:var(--acento)}
-.buscar{position:relative;display:flex;align-items:center;max-width:640px;margin:32px 0 0;background:var(--superficie);border:1px solid var(--borde);border-radius:999px;box-shadow:var(--sombra);padding:6px}
-.buscar>.icono{position:absolute;left:20px;color:var(--tenue);pointer-events:none}
-.buscar input{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;padding:10px 12px 10px 44px;outline:none}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accion);outline-offset:3px}
+.boton{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:6px;background:var(--accion);color:var(--accion-texto);font-weight:700;font-size:.95rem;text-decoration:none;white-space:nowrap;transition:background .15s}
+.boton:hover{background:var(--accion-hover)}
+.boton-chico{min-height:40px;padding:0 18px;font-size:.875rem}
+.boton-claro{background:#fff;color:#141414}.boton-claro:hover{background:#ececec}
+.aviso-superior{background:var(--texto);color:var(--fondo);text-align:center;font-size:.8125rem;font-weight:600;padding:9px 16px}
+.cabecera{position:sticky;top:0;z-index:20;background:var(--fondo);border-bottom:1px solid var(--linea)}
+.cabecera-in{display:flex;align-items:center;gap:32px;height:72px}
+.marca{font-size:1.2rem;font-weight:800;letter-spacing:-.03em;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu{display:flex;gap:28px;margin-left:auto}
+.menu a{font-size:.9375rem;font-weight:600;color:var(--gris);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}
+.menu a:hover{color:var(--texto);border-color:var(--texto)}
+.cabecera .boton{margin-left:auto}.menu+.boton{margin-left:8px}
+.portada{position:relative;background:var(--suave);overflow:hidden}
+.portada-foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.portada.con-foto::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,10,.78) 0%,rgba(10,10,10,.55) 45%,rgba(10,10,10,.1) 100%)}
+.portada-in{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;min-height:min(76vh,620px);padding-top:72px;padding-bottom:72px}
+.con-foto .portada-in{color:#fff}
+.portada-lugar{font-size:.9375rem;font-weight:600;opacity:.85;margin-bottom:16px}
+.portada h1{font-size:clamp(2.75rem,6.2vw,5rem);font-weight:800;letter-spacing:-.035em;max-width:13ch}
+.portada-texto{margin-top:20px;max-width:46ch;font-size:1.125rem;line-height:1.65;opacity:.9}
+.portada-acciones{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
+.portada:not(.con-foto) .boton-claro{background:var(--texto);color:var(--fondo)}
+.datos{border-bottom:1px solid var(--linea)}
+.datos-in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.datos-in div{padding:28px 32px}.datos-in div:first-child{padding-left:0}
+.datos-in div+div{border-left:1px solid var(--linea)}
+.dato-titulo{font-size:.8125rem;font-weight:700;color:var(--tenue);margin-bottom:4px}
+.datos-in p:not(.dato-titulo){font-weight:600}
+.catalogo{padding-top:72px;padding-bottom:96px}
+.catalogo-cab{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px 32px;padding-bottom:28px;border-bottom:1px solid var(--linea)}
+.catalogo-cab h2{font-size:clamp(2rem,3.4vw,2.75rem);font-weight:800}
+.buscar{display:flex;width:100%;max-width:420px}
+.buscar input{flex:1;min-width:0;height:48px;padding:0 16px;border:1px solid var(--linea);border-right:0;border-radius:6px 0 0 6px;background:var(--fondo);color:inherit;font:inherit;font-size:1rem}
 .buscar input::placeholder{color:var(--tenue)}
-.buscar:focus-within{border-color:var(--acento)}
-.buscar button{border:0;border-radius:999px;background:var(--texto);color:var(--fondo);font:inherit;font-weight:700;padding:10px 20px;cursor:pointer}
-.categorias{position:sticky;top:64px;z-index:9;background:color-mix(in srgb,var(--fondo) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--borde)}
-.categorias-in{display:flex;gap:8px;overflow-x:auto;padding-top:12px;padding-bottom:12px;scrollbar-width:none}
-.categorias-in::-webkit-scrollbar{display:none}
-.categorias a{flex:none;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--superficie);border:1px solid var(--borde);text-decoration:none;font-weight:650;font-size:.9rem}
-.categorias a:hover{border-color:var(--texto)}
-.categorias span{font-size:.75rem;color:var(--tenue);font-weight:700}
-.catalogo{padding-top:8px;padding-bottom:64px}
-.conteo{margin:24px 0 0;color:var(--suave)}.conteo a{color:var(--acento);font-weight:700}
-.seccion{padding-top:40px}
-.seccion-cab{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:18px}
+.buscar input:focus{outline:none;border-color:var(--texto)}
+.buscar button{height:48px;padding:0 22px;border:0;border-radius:0 6px 6px 0;background:var(--texto);color:var(--fondo);font:inherit;font-weight:700;cursor:pointer}
+.conteo{margin-top:24px;color:var(--gris)}.conteo a{color:var(--texto);font-weight:700}
+.seccion{padding-top:56px}
+.seccion-cab{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:24px}
 .seccion-cab h2{font-size:1.5rem;font-weight:800}
-.cuenta{color:var(--tenue);font-size:.9rem;font-weight:600}
-.rejilla{list-style:none;padding:0;margin:0;display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
-.tarjeta a{display:flex;flex-direction:column;height:100%;text-decoration:none;background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);overflow:hidden;transition:transform .18s,box-shadow .18s,border-color .18s}
-.tarjeta a:hover{transform:translateY(-3px);box-shadow:var(--sombra);border-color:transparent}
-.tarjeta-portada,.detalle-portada{position:relative;display:grid;place-items:center;aspect-ratio:4/3;overflow:hidden;background:var(--superficie-2)}
-.tarjeta-portada img,.detalle-portada img{width:100%;height:100%;object-fit:cover}
-.iniciales{font-size:3rem;font-weight:800;letter-spacing:-.04em;opacity:.9}
-.tono-0{background:var(--t0);color:var(--t0i)}.tono-1{background:var(--t1);color:var(--t1i)}.tono-2{background:var(--t2);color:var(--t2i)}.tono-3{background:var(--t3);color:var(--t3i)}.tono-4{background:var(--t4);color:var(--t4i)}.tono-5{background:var(--t5);color:var(--t5i)}
-.tono-0::after,.tono-1::after,.tono-2::after,.tono-3::after,.tono-4::after,.tono-5::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,currentColor 0 18%,transparent 18.5%),radial-gradient(circle at 10% 110%,currentColor 0 26%,transparent 26.5%);opacity:.08;pointer-events:none}
-.tarjeta-cuerpo{display:flex;flex-direction:column;gap:6px;padding:16px 18px 18px;flex:1}
-.nombre{font-weight:750;font-size:1.05rem;letter-spacing:-.01em}
-.resumen{color:var(--suave);font-size:.9rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.tarjeta-pie{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:10px}
-.precio{font-weight:800;font-size:1.05rem}
-.desde{font-weight:600;font-size:.8rem;color:var(--tenue)}
-.etiqueta{display:inline-flex;padding:4px 10px;border-radius:999px;background:var(--superficie-2);color:var(--suave);font-size:.75rem;font-weight:700;white-space:nowrap}
-.etiqueta-agotado{background:var(--t3);color:var(--t3i)}
-.agotado .tarjeta-portada,.agotado .precio{opacity:.55}
-.vacio{margin:48px 0;padding:40px 24px;text-align:center;border:1px dashed var(--borde);border-radius:var(--radio);color:var(--suave)}
-.vacio p{margin:4px 0}.vacio a{color:var(--acento);font-weight:700}
-.agentes{padding:0 0 64px}
-.agentes-in{display:grid;gap:24px;align-items:center;padding-top:36px;padding-bottom:36px;background:var(--banda);color:var(--banda-texto);border-radius:28px;max-width:1120px}
-.agentes .ceja{color:inherit;opacity:.7}
-.agentes h2{font-size:clamp(1.35rem,2.6vw,1.9rem);font-weight:800;max-width:26ch}
-.agentes p{margin:12px 0 0;opacity:.8;max-width:60ch}
-.enlaces-agentes{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:10px}
-.enlaces-agentes a{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid var(--banda-borde);text-decoration:none;font-weight:700;font-size:.9rem}
-.enlaces-agentes a:hover{border-color:currentColor}
-@media (min-width:860px){.agentes-in{grid-template-columns:1fr auto;padding-left:48px;padding-right:48px}}
-.producto{padding-top:24px;padding-bottom:72px}
-.migas{display:flex;flex-wrap:wrap;gap:8px;font-size:.9rem;color:var(--tenue);margin-bottom:24px}
-.migas a{color:var(--suave);text-decoration:none;font-weight:600}.migas a:hover{color:var(--texto)}
-.detalle{display:grid;gap:32px;align-items:start}
-@media (min-width:880px){.detalle{grid-template-columns:1.05fr 1fr;gap:56px}.detalle-portada{position:sticky;top:96px}}
-.detalle-portada{border-radius:24px;aspect-ratio:1/1}
-.detalle-portada .iniciales{font-size:clamp(4.5rem,12vw,8rem)}
-.detalle-info h1{font-size:clamp(2rem,4.5vw,3rem);font-weight:800}
-.precio-grande{margin:14px 0 0;font-size:1.5rem;font-weight:800}
-.descripcion{margin:16px 0 0;color:var(--suave);font-size:1.05rem;max-width:56ch}
-.sub{margin:32px 0 12px;font-size:.8rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
-.variantes{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:10px}
-.sub+.variantes{margin-top:0}
-.variante{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;padding:14px 14px 14px 20px;background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio-chico)}
-.variante-datos{display:flex;flex-direction:column}
-.variante-nombre{font-weight:700}
-.variante-precio{font-weight:800;color:var(--suave)}
-.variante.agotado .variante-datos{opacity:.55}
-.aviso{display:flex;gap:12px;align-items:flex-start;margin-top:24px;padding:16px 18px;border-radius:var(--radio-chico);background:var(--acento-suave);color:var(--texto);font-size:.92rem}
-.aviso .icono{color:var(--acento);margin-top:2px}.aviso p{margin:0}
-.no-encontrado{padding:96px 20px;text-align:center}
-.no-encontrado .ceja{justify-content:center}.no-encontrado h1{font-size:2.25rem;font-weight:800;margin-bottom:24px}
-.pie{border-top:1px solid var(--borde);color:var(--tenue);font-size:.85rem}
-.pie-in{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding-top:24px;padding-bottom:32px}
-.pie p{margin:0}.pie a{color:var(--suave)}
-@media (max-width:640px){.solo-ancho{display:none}.solo-angosto{display:inline}.portada{padding:36px 0 28px}.intro{font-size:1.02rem}.rejilla{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tarjeta-cuerpo{padding:12px 12px 14px}.resumen{display:none}.nombre{font-size:.95rem}.precio{font-size:.95rem}.tarjeta-pie{flex-direction:column;align-items:flex-start;gap:6px}.iniciales{font-size:2.2rem}.seccion{padding-top:32px}.seccion-cab h2{font-size:1.25rem}.buscar button{padding:10px 16px}.agentes-in{border-radius:0;padding-left:20px;padding-right:20px}.agentes{padding-bottom:0}.variante{padding:14px}.variante .boton{width:100%}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.tarjeta a{transition:none}.tarjeta a:hover{transform:none}}`;
+.seccion-cab p{color:var(--tenue);font-size:.9375rem}
+.rejilla{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:40px 24px}
+.producto-tarjeta a{display:flex;flex-direction:column;gap:4px;text-decoration:none}
+.tarjeta-media{position:relative;display:block;margin-bottom:12px}
+.tarjeta-foto,.ficha-foto{display:block;aspect-ratio:4/5;overflow:hidden;border-radius:8px;background:var(--suave)}
+.tarjeta-foto img,.ficha-foto img{width:100%;height:100%;object-fit:cover;transition:transform .5s ease}
+.producto-tarjeta a:hover .tarjeta-foto img{transform:scale(1.04)}
+.sin-foto{display:grid;place-items:center;color:var(--tenue);font-size:2.5rem;font-weight:800;letter-spacing:-.04em}
+.sello{position:absolute;top:12px;left:12px;padding:4px 10px;border-radius:4px;background:var(--fondo);color:var(--texto);font-size:.75rem;font-weight:700}
+.agotado .tarjeta-foto{opacity:.6}
+.tarjeta-nombre{font-weight:700;font-size:1.0625rem;letter-spacing:-.01em}
+.producto-tarjeta a:hover .tarjeta-nombre{text-decoration:underline;text-underline-offset:3px}
+.tarjeta-resumen{color:var(--gris);font-size:.9rem;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tarjeta-precio{margin-top:4px;font-weight:600}
+.tarjeta-opciones{color:var(--tenue);font-weight:500;font-size:.875rem;margin-left:10px;padding-left:10px;border-left:1px solid var(--linea)}
+.vacio{margin-top:48px;padding:56px 24px;text-align:center;background:var(--suave);border-radius:8px;color:var(--gris)}
+.vacio-titulo{font-size:1.25rem;font-weight:800;color:var(--texto);margin-bottom:8px}.vacio a{color:var(--texto);font-weight:700}
+.ficha{padding-top:28px;padding-bottom:96px}
+.migas{display:flex;flex-wrap:wrap;gap:10px;font-size:.875rem;color:var(--tenue);margin-bottom:32px}
+.migas a{color:var(--gris);text-decoration:none}.migas a:hover{color:var(--texto);text-decoration:underline}
+.migas [aria-current]{color:var(--texto);font-weight:600}
+.ficha-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:72px;align-items:start}
+.ficha-foto{border-radius:10px;position:sticky;top:104px}
+.ficha-foto.sin-foto{font-size:6rem}
+.ficha-categoria{font-size:.875rem;font-weight:700;color:var(--tenue);margin-bottom:10px}
+.ficha-info h1{font-size:clamp(2.1rem,3.6vw,3rem);font-weight:800;letter-spacing:-.03em}
+.ficha-precio{margin-top:14px;font-size:1.375rem;font-weight:600}
+.ficha-descripcion{margin-top:20px;color:var(--gris);font-size:1.0625rem;max-width:52ch}
+.ficha-sub{margin-top:36px;font-size:.875rem;font-weight:700;color:var(--tenue);letter-spacing:0}
+.opciones{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--linea)}
+.opcion{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:18px 0;border-bottom:1px solid var(--linea)}
+.opcion-datos{display:flex;flex-direction:column}
+.opcion-nombre{font-weight:700}
+.opcion-precio{color:var(--gris)}
+.opcion.agotado .opcion-datos{opacity:.5}
+.opcion-agotado{font-size:.875rem;font-weight:700;color:var(--tenue);padding:0 8px}
+.detalles{margin-top:40px;border-top:1px solid var(--linea)}
+.detalles details{border-bottom:1px solid var(--linea)}
+.detalles summary{display:flex;justify-content:space-between;gap:16px;padding:18px 0;font-weight:700;cursor:pointer;list-style:none}
+.detalles summary::-webkit-details-marker{display:none}
+.detalles summary::after{content:"Mostrar";font-size:.8125rem;font-weight:600;color:var(--tenue)}
+.detalles details[open] summary::after{content:"Ocultar"}
+.detalles details p{padding:0 0 20px;color:var(--gris);max-width:60ch}
+.relacionados{margin-top:96px;padding-top:56px;border-top:1px solid var(--linea)}
+.no-encontrado{padding-top:120px;padding-bottom:120px;text-align:center}
+.no-encontrado h1{font-size:2.5rem;font-weight:800;margin-bottom:28px}
+.pie{background:var(--pie);color:var(--pie-texto);padding-top:72px}
+.pie-columnas{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:40px}
+.pie-nombre{font-size:1.25rem;font-weight:800;letter-spacing:-.02em;margin-bottom:12px}
+.pie-marca p:not(.pie-nombre){color:var(--pie-tenue);max-width:40ch;font-size:.9375rem}
+.pie h2{font-size:.875rem;font-weight:700;color:var(--pie-tenue);letter-spacing:0;margin-bottom:14px}
+.pie ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:.9375rem}
+.pie a{text-decoration:none}.pie a:hover{text-decoration:underline;text-underline-offset:3px}
+.pie-legal{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:64px;padding-top:24px;padding-bottom:32px;border-top:1px solid var(--pie-linea);color:var(--pie-tenue);font-size:.8125rem}
+@media (max-width:980px){.menu{display:none}.ficha-grid{grid-template-columns:minmax(0,1fr);gap:32px}.ficha-foto{position:static}.pie-columnas{grid-template-columns:repeat(2,minmax(0,1fr))}.pie-marca{grid-column:1/-1}}
+@media (max-width:680px){.contenedor{padding:0 20px}.cabecera-in{height:64px;gap:16px}.marca{font-size:1.05rem}.portada-in{min-height:520px;padding-top:56px;padding-bottom:48px;justify-content:flex-end}.portada.con-foto::after{background:linear-gradient(0deg,rgba(10,10,10,.85) 0%,rgba(10,10,10,.55) 55%,rgba(10,10,10,.2) 100%)}.portada-texto{font-size:1rem}.portada-acciones .boton{flex:1 1 auto}.datos-in{grid-template-columns:minmax(0,1fr)}.datos-in div,.datos-in div:first-child{padding:18px 0}.datos-in div+div{border-left:0;border-top:1px solid var(--linea)}.catalogo{padding-top:48px}.buscar{max-width:none}.rejilla{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 14px}.tarjeta-resumen{display:none}.tarjeta-nombre{font-size:.95rem}.tarjeta-precio{font-size:.9rem}.tarjeta-opciones{display:block;margin:2px 0 0;padding:0;border:0}.seccion{padding-top:44px}.opcion .boton{width:100%}.pie-columnas{grid-template-columns:minmax(0,1fr)}.cabecera .boton-chico{padding:0 14px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.tarjeta-foto img{transition:none}.producto-tarjeta a:hover .tarjeta-foto img{transform:none}}`;
 
 export const VERSION_ESTILOS = huella(ESTILOS).slice(0, 10);

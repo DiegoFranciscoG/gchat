@@ -3,12 +3,14 @@
 // arma wrangler.local.jsonc (ignorado por git) con su id, aplica migraciones, despliega,
 // guarda el token de administración como secreto, carga la tienda de ejemplo si está vacía
 // y corre la prueba en vivo (vitrina, UCP y MCP con el cliente oficial).
-// Uso: node herramientas/desplegar.mjs
+// Uso: node herramientas/desplegar.mjs [--ejemplo]
+//   --ejemplo vuelve a cargar la tienda de ejemplo aunque el catálogo ya tenga datos.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const CONFIG_LOCAL = "wrangler.local.jsonc";
+const recargarEjemplo = process.argv.includes("--ejemplo");
 const esWindows = process.platform === "win32";
 
 function wrangler(args, { entrada, mostrar = true } = {}) {
@@ -88,7 +90,7 @@ for (let i = 0; i < 12; i++) {
   await new Promise((ok) => setTimeout(ok, 5000));
 }
 if (!estado) throw new Error(`${url} no responde todavía; espera un minuto y vuelve a correr esto`);
-if (estado.ultima_importacion == null) {
+if (recargarEjemplo || estado.ultima_importacion == null) {
   for (const [ruta, archivo] of [
     ["negocio", "ejemplos/negocio.json"],
     ["catalogo", "ejemplos/catalogo.csv"],
@@ -113,7 +115,7 @@ const texto = async (ruta, init) => {
 };
 const comprobar = (ok, que) => {
   if (!ok) throw new Error(`falló: ${que}`);
-  console.log(`   ✓ ${que}`);
+  console.log(`   ok: ${que}`);
 };
 comprobar(JSON.parse(await texto("/salud")).estado === "ok", "salud");
 comprobar((await texto("/")).includes("application/ld+json"), "vitrina con datos estructurados");

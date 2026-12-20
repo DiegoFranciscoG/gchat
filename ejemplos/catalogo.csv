@@ -1,14 +1,14 @@
-nombre;descripcion;categoria;tamaño;sabor;precio;disponible;sku
-Torta de chocolate;Bizcocho húmedo con cobertura de chocolate. Pedido con 24 horas.;Tortas;Mediana (12 porciones);;$18,00;si;TOR-CHO-M
-Torta de chocolate;Bizcocho húmedo con cobertura de chocolate. Pedido con 24 horas.;Tortas;Grande (20 porciones);;$28,50;si;TOR-CHO-G
-Torta de tres leches;Clásica, con canela.;Tortas;Mediana (12 porciones);;$16,00;si;TOR-3L-M
-Torta de tres leches;Clásica, con canela.;Tortas;Grande (20 porciones);;$25,00;agotado;TOR-3L-G
-Pan de yuca;Recién horneado de 7:00 a 10:00. Precio por unidad.;Panadería;;;$0,35;si;PAN-YUC
-Empanada de viento;Con azúcar por encima.;Panadería;;;$1,25;si;EMP-VIE
-Cachitos;Paquete de 6 unidades.;Panadería;;;$1,50;si;PAN-CAC
-Helado de paila;Vaso de 8 oz.;Postres;;Mora;$2,00;si;HEL-MOR
-Helado de paila;Vaso de 8 oz.;Postres;;Naranjilla;$2,00;si;HEL-NAR
-Helado de paila;Vaso de 8 oz.;Postres;;Guanábana;$2,25;0;HEL-GUA
-Café de altura;Taza de 8 oz. Café de Loja.;Bebidas;;;$1,75;si;BEB-CAF
-Morocho;Bebida caliente de maíz con leche y canela.;Bebidas;;;$1,50;si;BEB-MOR
-Galletas de avena;;Postres;;;doce;si;GAL-AVE
+nombre;descripcion;categoria;tamaño;sabor;precio;disponible;sku;imagen
+Torta de chocolate;Bizcocho húmedo con cobertura de chocolate. Pedido con 24 horas.;Tortas;Mediana (12 porciones);;$18,00;si;TOR-CHO-M;https://images.unsplash.com/photo-1505253599537-305b179737ce?w=900&q=80&auto=format&fit=crop
+Torta de chocolate;Bizcocho húmedo con cobertura de chocolate. Pedido con 24 horas.;Tortas;Grande (20 porciones);;$28,50;si;TOR-CHO-G;https://images.unsplash.com/photo-1505253599537-305b179737ce?w=900&q=80&auto=format&fit=crop
+Torta de tres leches;Clásica, con canela.;Tortas;Mediana (12 porciones);;$16,00;si;TOR-3L-M;https://images.unsplash.com/photo-1673974798330-23e8f4c9ae05?w=900&q=80&auto=format&fit=crop
+Torta de tres leches;Clásica, con canela.;Tortas;Grande (20 porciones);;$25,00;agotado;TOR-3L-G;https://images.unsplash.com/photo-1673974798330-23e8f4c9ae05?w=900&q=80&auto=format&fit=crop
+Pan de yuca;Recién horneado de 7:00 a 10:00. Precio por unidad.;Panadería;;;$0,35;si;PAN-YUC;https://images.unsplash.com/photo-1784217066854-f2d84aa49532?w=900&q=80&auto=format&fit=crop
+Empanada de viento;Con azúcar por encima.;Panadería;;;$1,25;si;EMP-VIE;https://images.unsplash.com/photo-1769254870299-338bfd99aabd?w=900&q=80&auto=format&fit=crop
+Cachitos;Paquete de 6 unidades.;Panadería;;;$1,50;si;PAN-CAC;https://images.unsplash.com/photo-1548538931-b47653628cdc?w=900&q=80&auto=format&fit=crop
+Helado de paila;Vaso de 8 oz.;Postres;;Mora;$2,00;si;HEL-MOR;https://images.unsplash.com/photo-1561845730-208ad5910553?w=900&q=80&auto=format&fit=crop
+Helado de paila;Vaso de 8 oz.;Postres;;Naranjilla;$2,00;si;HEL-NAR;https://images.unsplash.com/photo-1561845730-208ad5910553?w=900&q=80&auto=format&fit=crop
+Helado de paila;Vaso de 8 oz.;Postres;;Guanábana;$2,25;0;HEL-GUA;https://images.unsplash.com/photo-1561845730-208ad5910553?w=900&q=80&auto=format&fit=crop
+Café de altura;Taza de 8 oz. Café de Loja.;Bebidas;;;$1,75;si;BEB-CAF;https://images.unsplash.com/photo-1771736385651-c071580a9d78?w=900&q=80&auto=format&fit=crop
+Morocho;Bebida caliente de maíz con leche y canela.;Bebidas;;;$1,50;si;BEB-MOR;https://images.unsplash.com/photo-1497048363455-6f3e84db1cae?w=900&q=80&auto=format&fit=crop
+Galletas de avena;;Postres;;;doce;si;GAL-AVE;

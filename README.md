@@ -18,8 +18,6 @@ Worker). **Demo en vivo:** [gchat.diegofranciscog.workers.dev](https://gchat.die
 (tienda de ejemplo; [perfil UCP](https://gchat.diegofranciscog.workers.dev/.well-known/ucp) y
 servidor MCP en `/mcp`).
 
-![Vitrina de la tienda de ejemplo: portada con horario, búsqueda, categorías y productos con precio](docs/img/vitrina-inicio.png)
-
 ![Un agente busca helados por MCP y arma el pedido: GChat devuelve el enlace de WhatsApp con el mensaje y el total](docs/img/mcp.png)
 
 ## Problema que resuelve
@@ -51,20 +49,16 @@ Detalle y fuentes en [docs/investigacion.md](docs/investigacion.md).
   simple ("panes" encuentra "pan"); si nada tiene todas las palabras, devuelve lo que tenga alguna.
 - **Opciones como las piensa un agente:** `get_product` dice qué combinaciones existen y cuáles están
   disponibles, y si no hay una variante exacta suelta primero la opción menos importante.
-- **Vitrina web sin JavaScript:** página del negocio y de cada producto, con botón "Pedir por
-  WhatsApp", categorías, búsqueda, modo oscuro automático, fuente propia (Plus Jakarta Sans) y
-  portadas con iniciales cuando el producto no tiene foto; JSON-LD `Store`, `Product` y `Offer` para
-  buscadores, además de `llms.txt`, `sitemap.xml` y `robots.txt`.
+- **Vitrina web sin JavaScript:** portada con foto, menú de categorías, búsqueda, fichas de producto
+  con sus opciones y botón "Pedir por WhatsApp", productos relacionados y pie con horario y contacto;
+  modo oscuro automático y fuente propia (Plus Jakarta Sans). JSON-LD `Store`, `Product` y `Offer`
+  para buscadores, además de `llms.txt`, `sitemap.xml` y `robots.txt`.
 - **Dos formas de correr el mismo código:** Node 22+ con SQLite (Docker) y Cloudflare Workers con D1,
   con una tarea programada que sincroniza la hoja cada 6 horas solo si cambió.
 
 **Próximas:** panel para subir la hoja sin usar la terminal, validación contra los esquemas oficiales
 de UCP, piloto con un negocio real de Cuenca y varios negocios por instancia.
 
-<p>
-  <img src="docs/img/vitrina-producto.png" width="300" alt="Ficha de producto en el celular: variantes con precio, botón de WhatsApp y una variante agotada">
-  <img src="docs/img/vitrina-movil-oscuro.png" width="300" alt="Vitrina en el celular con modo oscuro">
-</p>
 
 ## Arquitectura
 
@@ -130,9 +124,7 @@ los agentes.
 
 ```bash
 npm ci
-npm run build
-npm run gchat -- cargar ejemplos/negocio.json ejemplos/catalogo.csv
-npm start
+npm run vista-previa    # compila, carga la tienda de ejemplo y abre http://localhost:8787
 ```
 
 ### CLI
@@ -297,6 +289,9 @@ vivo contra tu Docker local: `bash herramientas/prueba_en_vivo.sh http://localho
 
 - Código: MIT ([LICENSE](LICENSE)).
 - Fuente Plus Jakarta Sans: SIL Open Font License 1.1 ([assets/fuentes/OFL.txt](assets/fuentes/OFL.txt)).
+- Fotos de la tienda de ejemplo: [Unsplash](https://unsplash.com/license) (licencia Unsplash), de
+  Intrepid, Taylor Kiser, Ivana M., Rodrigo Rodrigues, Ana Beatriz, Mimi Thian, Krisztina Papp,
+  Charmil Gandhi y Rachael Gorjestani. Se enlazan desde su CDN, como pide Unsplash.
 - El negocio "Dulces de la Esquina", su catálogo y su número de WhatsApp son ficticios.
 - Especificaciones: UCP (ucp.dev), Model Context Protocol, schema.org y WhatsApp "click to chat".
   Fuentes completas en [docs/investigacion.md](docs/investigacion.md).

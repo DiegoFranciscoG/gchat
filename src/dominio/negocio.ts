@@ -1,7 +1,7 @@
 /** Validación de los datos del negocio (archivo negocio.json o PUT /admin/negocio). */
 import { z } from "zod";
 import { NumeroInvalido, normalizarWhatsapp } from "../whatsapp/enlace.js";
-import { limpiar } from "./texto.js";
+import { esUrlHttps, limpiar } from "./texto.js";
 import type { Negocio } from "./tipos.js";
 
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "hora en formato HH:MM");
@@ -20,6 +20,12 @@ export const esquemaNegocio = z.object({
     .max(14)
     .default([]),
   moneda: z.string().length(3).default("USD"),
+  /** Foto de portada de la vitrina (https). Opcional. */
+  portada: z
+    .string()
+    .max(500)
+    .default("")
+    .refine((u) => u === "" || esUrlHttps(u), "debe ser una URL https"),
 });
 
 export class NegocioInvalido extends Error {}
@@ -48,5 +54,6 @@ export function validarNegocio(entrada: unknown): Negocio {
     direccion: limpiar(d.direccion, 160),
     horario: d.horario,
     moneda: d.moneda.toUpperCase(),
+    portada: d.portada,
   };
 }

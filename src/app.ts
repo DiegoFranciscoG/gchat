@@ -221,9 +221,11 @@ export function crearApp(db: Db, config: Config): (req: Request) => Promise<Resp
     }
     const m = /^\/p\/([a-z0-9-]{1,80})$/.exec(ruta);
     const producto = m ? await porHandle(db, m[1] as string) : null;
-    return producto
-      ? html(paginaProducto(negocio, producto, config))
-      : html(paginaNoEncontrada(), 404);
+    if (!producto) return html(paginaNoEncontrada(), 404);
+    const relacionados = producto.categoria
+      ? (await buscar(db, { categorias: [producto.categoria], desde: 0, limite: 5 })).productos
+      : [];
+    return html(paginaProducto(negocio, producto, config, relacionados));
   }
 
   return async (req: Request): Promise<Response> => {

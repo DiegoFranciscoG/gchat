@@ -73,6 +73,10 @@ describe("servicio", () => {
   it("valida el negocio y normaliza el WhatsApp", () => {
     expect(validarNegocio(NEGOCIO).whatsapp).toBe("593990000000");
     expect(() => validarNegocio({ ...NEGOCIO, whatsapp: "abc12345" })).toThrow(NegocioInvalido);
+    expect(() => validarNegocio({ ...NEGOCIO, portada: "http://inseguro.example/a.jpg" })).toThrow(
+      NegocioInvalido,
+    );
+    expect(validarNegocio({ ...NEGOCIO, portada: undefined }).portada).toBe("");
     expect(() =>
       validarNegocio({ ...NEGOCIO, horario: [{ dias: ["Lunes"], abre: "8", cierra: "9" }] }),
     ).toThrow(NegocioInvalido);

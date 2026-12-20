@@ -18,6 +18,8 @@ Worker). **Demo en vivo:** [gchat.diegofranciscog.workers.dev](https://gchat.die
 (tienda de ejemplo; [perfil UCP](https://gchat.diegofranciscog.workers.dev/.well-known/ucp) y
 servidor MCP en `/mcp`).
 
+![Vitrina de la tienda de ejemplo: portada con foto, menú de categorías y botón para pedir por WhatsApp](docs/img/vitrina-inicio.jpg)
+
 ![Un agente busca helados por MCP y arma el pedido: GChat devuelve el enlace de WhatsApp con el mensaje y el total](docs/img/mcp.png)
 
 ## Problema que resuelve
@@ -59,6 +61,12 @@ Detalle y fuentes en [docs/investigacion.md](docs/investigacion.md).
 **Próximas:** panel para subir la hoja sin usar la terminal, validación contra los esquemas oficiales
 de UCP, piloto con un negocio real de Cuenca y varios negocios por instancia.
 
+
+<p>
+  <img src="docs/img/vitrina-catalogo.jpg" width="49%" alt="Catálogo con fotos, precio desde y número de opciones">
+  <img src="docs/img/vitrina-producto.jpg" width="49%" alt="Ficha de producto con opciones y botón de pedido por WhatsApp">
+</p>
+<p><img src="docs/img/vitrina-movil.jpg" width="300" alt="Vitrina en el celular"></p>
 
 ## Arquitectura
 

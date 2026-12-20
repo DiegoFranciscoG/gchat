@@ -12,12 +12,17 @@ const CONFIG_LOCAL = "wrangler.local.jsonc";
 const esWindows = process.platform === "win32";
 
 function wrangler(args, { entrada, mostrar = true } = {}) {
-  const r = spawnSync("npx", ["wrangler", ...args], {
-    input: entrada,
-    encoding: "utf8",
-    shell: esWindows,
-    stdio: entrada === undefined && mostrar === "terminal" ? "inherit" : "pipe",
-  });
+  // En Windows npx es un .cmd y necesita shell; ahí va como un solo comando (los argumentos son fijos).
+  const r = spawnSync(
+    esWindows ? `npx wrangler ${args.join(" ")}` : "npx",
+    esWindows ? [] : ["wrangler", ...args],
+    {
+      input: entrada,
+      encoding: "utf8",
+      shell: esWindows,
+      stdio: entrada === undefined && mostrar === "terminal" ? "inherit" : "pipe",
+    },
+  );
   if (mostrar === true) process.stdout.write((r.stdout ?? "") + (r.stderr ?? ""));
   if (r.status !== 0) {
     if (mostrar !== true) process.stdout.write((r.stdout ?? "") + (r.stderr ?? ""));

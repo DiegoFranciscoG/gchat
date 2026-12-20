@@ -38,14 +38,22 @@ import {
   entradaProducto,
 } from "./ucp/esquemas.js";
 import { perfilUcp } from "./ucp/perfil.js";
+import { FUENTE_WOFF2_BASE64 } from "./web/fuente.js";
 import {
   ESTILOS,
   llmsTxt,
   paginaInicio,
   paginaNoEncontrada,
   paginaProducto,
+  RUTA_FUENTE,
   sitemap,
 } from "./web/vitrina.js";
+
+let fuente: Uint8Array<ArrayBuffer> | null = null;
+function bytesFuente(): Uint8Array<ArrayBuffer> {
+  fuente ??= Uint8Array.from(atob(FUENTE_WOFF2_BASE64), (c) => c.charCodeAt(0));
+  return fuente;
+}
 
 const MAX_BYTES_JSON = 64 * 1024;
 
@@ -227,6 +235,10 @@ export function crearApp(db: Db, config: Config): (req: Request) => Promise<Resp
       if (ruta === "/estilos.css")
         return texto(ESTILOS, "text/css; charset=utf-8", 200, {
           "cache-control": "public, max-age=86400",
+        });
+      if (ruta === RUTA_FUENTE)
+        return texto(bytesFuente(), "font/woff2", 200, {
+          "cache-control": "public, max-age=31536000, immutable",
         });
       if (ruta === "/robots.txt") {
         return texto(

@@ -14,9 +14,11 @@ vitrina web con datos para buscadores, y en un enlace de **WhatsApp** con el ped
 ![Licencia](https://img.shields.io/badge/licencia-MIT-blue)
 
 **Estado:** semana 1 de 3 (núcleo completo: importador, búsqueda, UCP, MCP, vitrina, Docker y
-Worker). **Demo en vivo:** se publica sola en Cloudflare con cada push a `main` (ver
-[Despliegue automático](#despliegue-automático-con-github-actions)); el enlace aparece en
-*Deployments* del repositorio.
+Worker). **Demo en vivo:** [gchat.diegofranciscog.workers.dev](https://gchat.diegofranciscog.workers.dev)
+(tienda de ejemplo; [perfil UCP](https://gchat.diegofranciscog.workers.dev/.well-known/ucp) y
+servidor MCP en `/mcp`).
+
+![Vitrina de la tienda de ejemplo: portada con horario, búsqueda, categorías y productos con precio](docs/img/vitrina-inicio.png)
 
 ![Un agente busca helados por MCP y arma el pedido: GChat devuelve el enlace de WhatsApp con el mensaje y el total](docs/img/mcp.png)
 
@@ -50,15 +52,19 @@ Detalle y fuentes en [docs/investigacion.md](docs/investigacion.md).
 - **Opciones como las piensa un agente:** `get_product` dice qué combinaciones existen y cuáles están
   disponibles, y si no hay una variante exacta suelta primero la opción menos importante.
 - **Vitrina web sin JavaScript:** página del negocio y de cada producto, con botón "Pedir por
-  WhatsApp", modo oscuro, y JSON-LD `Store`, `Product` y `Offer` para buscadores; además
-  `llms.txt`, `sitemap.xml` y `robots.txt`.
+  WhatsApp", categorías, búsqueda, modo oscuro automático, fuente propia (Plus Jakarta Sans) y
+  portadas con iniciales cuando el producto no tiene foto; JSON-LD `Store`, `Product` y `Offer` para
+  buscadores, además de `llms.txt`, `sitemap.xml` y `robots.txt`.
 - **Dos formas de correr el mismo código:** Node 22+ con SQLite (Docker) y Cloudflare Workers con D1,
   con una tarea programada que sincroniza la hoja cada 6 horas solo si cambió.
 
 **Próximas:** panel para subir la hoja sin usar la terminal, validación contra los esquemas oficiales
 de UCP, piloto con un negocio real de Cuenca y varios negocios por instancia.
 
-![Ficha de producto en el celular: variantes con precio, botón de WhatsApp y una variante agotada](docs/img/vitrina-producto.png)
+<p>
+  <img src="docs/img/vitrina-producto.png" width="300" alt="Ficha de producto en el celular: variantes con precio, botón de WhatsApp y una variante agotada">
+  <img src="docs/img/vitrina-movil-oscuro.png" width="300" alt="Vitrina en el celular con modo oscuro">
+</p>
 
 ## Arquitectura
 
@@ -256,7 +262,8 @@ vivo contra tu Docker local: `bash herramientas/prueba_en_vivo.sh http://localho
 
 ## Seguridad aplicada
 
-- Vitrina sin JavaScript, escape de todo texto del negocio y `Content-Security-Policy: default-src 'none'`.
+- Vitrina sin JavaScript, escape de todo texto del negocio y `Content-Security-Policy: default-src 'none'`
+  (solo estilos y fuente del mismo origen; sin estilos en línea ni CDN externos).
 - Limpieza de caracteres invisibles que se usan para esconder instrucciones a los modelos.
 - Herramientas MCP de solo lectura: ninguna envía mensajes, cobra ni modifica el catálogo.
 - `/admin` apagado sin token; comparación en tiempo constante; protección contra DNS rebinding en `/mcp`.
@@ -274,6 +281,9 @@ vivo contra tu Docker local: `bash herramientas/prueba_en_vivo.sh http://localho
 - **La hoja manda.** Cada importación reemplaza todo en una transacción, porque la pyme corrige en
   la hoja y no en un panel.
 - **Precios en centavos enteros.** Evitan errores de coma flotante y es lo que pide UCP.
+- **Fuente dentro del Worker.** Plus Jakarta Sans (27 KB, solo latín) se sirve desde el mismo origen
+  con caché de un año: el diseño se ve igual en todos los equipos sin depender de un CDN y la CSP
+  sigue cerrada.
 
 ## Roadmap
 
@@ -286,6 +296,7 @@ vivo contra tu Docker local: `bash herramientas/prueba_en_vivo.sh http://localho
 ## Fuentes de datos y licencias
 
 - Código: MIT ([LICENSE](LICENSE)).
+- Fuente Plus Jakarta Sans: SIL Open Font License 1.1 ([assets/fuentes/OFL.txt](assets/fuentes/OFL.txt)).
 - El negocio "Dulces de la Esquina", su catálogo y su número de WhatsApp son ficticios.
 - Especificaciones: UCP (ucp.dev), Model Context Protocol, schema.org y WhatsApp "click to chat".
   Fuentes completas en [docs/investigacion.md](docs/investigacion.md).

@@ -1,0 +1,14 @@
+nombre;descripcion;categoria;tamaño;sabor;precio;disponible;sku
+Torta de chocolate;Bizcocho húmedo con cobertura de chocolate. Pedido con 24 horas.;Tortas;Mediana (12 porciones);;$18,00;si;TOR-CHO-M
+Torta de chocolate;Bizcocho húmedo con cobertura de chocolate. Pedido con 24 horas.;Tortas;Grande (20 porciones);;$28,50;si;TOR-CHO-G
+Torta de tres leches;Clásica, con canela.;Tortas;Mediana (12 porciones);;$16,00;si;TOR-3L-M
+Torta de tres leches;Clásica, con canela.;Tortas;Grande (20 porciones);;$25,00;agotado;TOR-3L-G
+Pan de yuca;Recién horneado de 7:00 a 10:00. Precio por unidad.;Panadería;;;$0,35;si;PAN-YUC
+Empanada de viento;Con azúcar por encima.;Panadería;;;$1,25;si;EMP-VIE
+Cachitos;Paquete de 6 unidades.;Panadería;;;$1,50;si;PAN-CAC
+Helado de paila;Vaso de 8 oz.;Postres;;Mora;$2,00;si;HEL-MOR
+Helado de paila;Vaso de 8 oz.;Postres;;Naranjilla;$2,00;si;HEL-NAR
+Helado de paila;Vaso de 8 oz.;Postres;;Guanábana;$2,25;0;HEL-GUA
+Café de altura;Taza de 8 oz. Café de Loja.;Bebidas;;;$1,75;si;BEB-CAF
+Morocho;Bebida caliente de maíz con leche y canela.;Bebidas;;;$1,50;si;BEB-MOR
+Galletas de avena;;Postres;;;doce;si;GAL-AVE

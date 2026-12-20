@@ -1,0 +1,18 @@
+{
+  "nombre": "Dulces de la Esquina",
+  "descripcion": "Panadería y repostería de barrio (negocio ficticio de ejemplo). Tortas por encargo, pan de yuca y bebidas calientes.",
+  "whatsapp": "0990000000",
+  "ciudad": "Cuenca",
+  "provincia": "Azuay",
+  "pais": "EC",
+  "direccion": "Calle de ejemplo y Av. Ficticia",
+  "horario": [
+    {
+      "dias": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      "abre": "07:00",
+      "cierra": "19:00"
+    },
+    { "dias": ["Saturday"], "abre": "08:00", "cierra": "14:00" }
+  ],
+  "moneda": "USD"
+}

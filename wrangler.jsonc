@@ -1,0 +1,28 @@
+// Despliegue en Cloudflare Workers + D1 (plan gratuito).
+// Automático: .github/workflows/desplegar.yml (crea la base, pone su id aquí y despliega).
+// A mano en cualquier cuenta: node herramientas/desplegar.mjs (busca o crea la base y despliega).
+// O: npx wrangler d1 create gchat → copia el database_id abajo →
+//         npx wrangler d1 migrations apply gchat --remote → npx wrangler deploy
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gchat",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gchat",
+      "database_id": "ed54859c-d676-4797-a6bb-e87b9913aded",
+      "migrations_dir": "migraciones"
+    }
+  ],
+  // Revisa la hoja publicada (GCHAT_HOJA_CSV) cada 6 horas; si no cambió, no hace nada.
+  "triggers": { "crons": ["0 */6 * * *"] },
+  "vars": {
+    // Vacío = se usa el dominio de la petición (gchat.<tu-cuenta>.workers.dev).
+    "GCHAT_URL_BASE": "",
+    "GCHAT_HOJA_CSV": "",
+    "GCHAT_ORIGENES_MCP": ""
+  },
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,109 @@
+name: Desplegar en Cloudflare
+
+# Despliega en Cloudflare Workers + D1 (plan gratuito) cada vez que main pasa el CI, y después
+# prueba la URL pública de punta a punta. Si faltan los secretos, el job termina sin desplegar.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desplegar
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    name: Desplegar y probar en vivo
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    environment:
+      name: produccion
+      url: ${{ steps.desplegar.outputs.url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GCHAT_TOKEN_ADMIN: ${{ secrets.GCHAT_TOKEN_ADMIN }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Revisar secretos
+        id: secretos
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$GCHAT_TOKEN_ADMIN" ]; then
+            echo "::notice::Faltan CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID o GCHAT_TOKEN_ADMIN: no se despliega."
+            echo "listo=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "listo=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7.0.1
+        if: steps.secretos.outputs.listo == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        if: steps.secretos.outputs.listo == 'true'
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Instalar dependencias
+        if: steps.secretos.outputs.listo == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Base D1 (la crea la primera vez)
+        if: steps.secretos.outputs.listo == 'true'
+        run: |
+          id=$(npx wrangler d1 list --json | jq -r '.[] | select(.name == "gchat") | .uuid')
+          if [ -z "$id" ]; then
+            npx wrangler d1 create gchat
+            id=$(npx wrangler d1 list --json | jq -r '.[] | select(.name == "gchat") | .uuid')
+          fi
+          test -n "$id"
+          sed -i -E "s/\"database_id\": \"[0-9a-f-]+\"/\"database_id\": \"$id\"/" wrangler.jsonc
+          npx wrangler d1 migrations apply gchat --remote
+
+      - name: Desplegar el Worker
+        id: desplegar
+        if: steps.secretos.outputs.listo == 'true'
+        run: |
+          npx wrangler deploy | tee despliegue.log
+          printf '%s' "$GCHAT_TOKEN_ADMIN" | npx wrangler secret put GCHAT_TOKEN_ADMIN
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' despliegue.log | head -1)
+          test -n "$url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Cargar el ejemplo si el catálogo está vacío
+        if: steps.secretos.outputs.listo == 'true'
+        env:
+          URL: ${{ steps.desplegar.outputs.url }}
+        run: |
+          for i in 1 2 3 4 5 6; do curl -fsS "$URL/salud" >/dev/null && break; sleep 5; done
+          estado=$(curl -fsS "$URL/admin/estado" -H "authorization: Bearer $GCHAT_TOKEN_ADMIN")
+          if [ "$(echo "$estado" | jq '.ultima_importacion')" = "null" ]; then
+            curl -fsS -X PUT "$URL/admin/negocio" -H "authorization: Bearer $GCHAT_TOKEN_ADMIN" \
+              --data-binary @ejemplos/negocio.json >/dev/null
+            curl -fsS -X PUT "$URL/admin/catalogo" -H "authorization: Bearer $GCHAT_TOKEN_ADMIN" \
+              --data-binary @ejemplos/catalogo.csv | jq '{productos, variantes}'
+          else
+            echo "El catálogo ya tiene datos: no se toca."
+          fi
+
+      - name: Prueba en vivo (vitrina, UCP y MCP con el cliente oficial)
+        if: steps.secretos.outputs.listo == 'true'
+        run: bash herramientas/prueba_en_vivo.sh "${{ steps.desplegar.outputs.url }}"
+
+      - name: Resumen
+        if: steps.secretos.outputs.listo == 'true'
+        run: |
+          {
+            echo "### GChat en vivo"
+            echo "- Vitrina: ${{ steps.desplegar.outputs.url }}"
+            echo "- Perfil UCP: ${{ steps.desplegar.outputs.url }}/.well-known/ucp"
+            echo "- MCP: ${{ steps.desplegar.outputs.url }}/mcp"
+          } >> "$GITHUB_STEP_SUMMARY"

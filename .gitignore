@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.wrangler/
+wrangler.local.jsonc
+.dev.vars
+.env
+.env.*
+!.env.example
+/datos/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.idea/
+.vscode/
+.DS_Store

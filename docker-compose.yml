@@ -1,0 +1,39 @@
+# docker compose up --build                      → vitrina, UCP y MCP en http://localhost:8787
+# docker compose --profile demo run --rm semilla → carga el negocio y el catálogo de ejemplo
+services:
+  gchat:
+    build: .
+    image: gchat:0.1.0
+    ports:
+      - "127.0.0.1:8787:8787"
+    # El token de administración solo se lee de .env (opcional): sin él, /admin queda apagado.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      GCHAT_URL_BASE: ${GCHAT_URL_BASE:-http://localhost:8787}
+      GCHAT_ORIGENES_MCP: ${GCHAT_ORIGENES_MCP:-}
+    volumes:
+      - gchat-datos:/datos
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    restart: unless-stopped
+
+  semilla:
+    image: gchat:0.1.0
+    profiles: [demo]
+    command: ["dist/cli.js", "cargar", "ejemplos/negocio.json", "ejemplos/catalogo.csv"]
+    volumes:
+      - gchat-datos:/datos
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    restart: "no"
+
+volumes:
+  gchat-datos:

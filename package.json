@@ -1,0 +1,33 @@
+{
+  "name": "gchat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Catálogo de pymes que venden por WhatsApp, visible para agentes de IA (UCP y MCP) y buscadores.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node --disable-warning=ExperimentalWarning dist/node.js",
+    "gchat": "node --disable-warning=ExperimentalWarning dist/cli.js",
+    "test": "NODE_OPTIONS=--disable-warning=ExperimentalWarning vitest run",
+    "cobertura": "NODE_OPTIONS=--disable-warning=ExperimentalWarning vitest run --coverage",
+    "tipos": "tsc --noEmit -p tsconfig.json",
+    "lint": "biome check .",
+    "worker:revisar": "wrangler deploy --dry-run --outdir .wrangler/revision"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.176.0"
+  }
+}

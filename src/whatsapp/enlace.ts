@@ -2,7 +2,8 @@
  * Enlaces "click to chat" de WhatsApp (https://wa.me/<número>?text=<mensaje>). El pedido se
  * cierra en el chat del negocio, como ya venden hoy: GChat no cobra ni guarda datos del cliente.
  */
-import { formatearCentavos } from "../dominio/precio.js";
+import { formatearCentavos, textoPrecio } from "../dominio/precio.js";
+import type { Negocio, Periodo, Precio } from "../dominio/tipos.js";
 
 export class NumeroInvalido extends Error {}
 
@@ -27,23 +28,70 @@ export function normalizarWhatsapp(entrada: string): string {
   return n;
 }
 
-export interface LineaPedido {
+export interface LineaPedido extends Precio {
   titulo: string;
   cantidad: number;
-  precioCentavos: number;
+}
+
+export interface TotalPedido {
+  /** Suma de lo que se paga una sola vez. */
+  unico: number;
+  /** Lo que se cobra cada mes o cada año, aparte: sumarlo al pago único daría un número falso. */
+  periodicos: { periodo: Periodo; centavos: number; desde: boolean }[];
+  /** true si el pago único incluye algún precio de partida. */
+  unicoDesde: boolean;
+}
+
+export function totalizar(lineas: LineaPedido[]): TotalPedido {
+  const total: TotalPedido = { unico: 0, periodicos: [], unicoDesde: false };
+  for (const l of lineas) {
+    const subtotal = l.cantidad * l.precioCentavos;
+    if (l.periodo === null) {
+      total.unico += subtotal;
+      total.unicoDesde ||= l.desde;
+      continue;
+    }
+    const previo = total.periodicos.find((p) => p.periodo === l.periodo);
+    if (previo) {
+      previo.centavos += subtotal;
+      previo.desde ||= l.desde;
+    } else {
+      total.periodicos.push({ periodo: l.periodo, centavos: subtotal, desde: l.desde });
+    }
+  }
+  return total;
+}
+
+/** "$18,00", "desde $240,00 más desde $20,00 al mes". */
+export function textoTotal(t: TotalPedido, moneda: string, corto = false): string {
+  const partes = t.periodicos.map((p) =>
+    textoPrecio({ precioCentavos: p.centavos, desde: p.desde, periodo: p.periodo }, moneda, corto),
+  );
+  if (t.unico > 0 || partes.length === 0) {
+    partes.unshift(`${t.unicoDesde ? "desde " : ""}${formatearCentavos(t.unico, moneda, corto)}`);
+  }
+  return partes.join(" más ");
 }
 
 const MAX_MENSAJE = 1500;
 
-export function mensajePedido(negocio: string, lineas: LineaPedido[], moneda = "USD"): string {
-  const total = lineas.reduce((s, l) => s + l.cantidad * l.precioCentavos, 0);
+export function mensajePedido(
+  negocio: Pick<Negocio, "nombre" | "moneda" | "tipo">,
+  lineas: LineaPedido[],
+): string {
+  const { nombre, moneda, tipo } = negocio;
+  const servicios = tipo === "servicios";
   const cuerpo = lineas
-    .map(
-      (l) =>
-        `- ${l.cantidad} x ${l.titulo}: ${formatearCentavos(l.cantidad * l.precioCentavos, moneda)}`,
-    )
+    .map((l) => {
+      const cantidad = servicios && l.cantidad === 1 ? "" : `${l.cantidad} x `;
+      const subtotal = { ...l, precioCentavos: l.cantidad * l.precioCentavos };
+      return `- ${cantidad}${l.titulo}: ${textoPrecio(subtotal, moneda, servicios)}`;
+    })
     .join("\n");
-  const texto = `Hola ${negocio}, quiero hacer este pedido:\n${cuerpo}\nTotal: ${formatearCentavos(total, moneda)}\n¿Está disponible?`;
+  const total = `Total: ${textoTotal(totalizar(lineas), moneda, servicios)}`;
+  const texto = servicios
+    ? `Hola ${nombre}, vi su lista de precios y me interesa:\n${cuerpo}\n${lineas.length > 1 ? `${total}\n` : ""}¿Cuándo podemos conversar?`
+    : `Hola ${nombre}, quiero hacer este pedido:\n${cuerpo}\n${total}\n¿Está disponible?`;
   return texto.length > MAX_MENSAJE ? `${texto.slice(0, MAX_MENSAJE - 1)}…` : texto;
 }
 

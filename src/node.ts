@@ -6,12 +6,22 @@ import { Readable } from "node:stream";
 import { DbNode } from "./almacen/sqlite-node.js";
 import { crearApp } from "./app.js";
 import { leerConfig } from "./config.js";
+import { servirMedio } from "./medios.js";
 
 const config = leerConfig(process.env);
 const rutaDb = process.env.GCHAT_DB ?? "./datos/gchat.db";
 if (rutaDb !== ":memory:") mkdirSync(dirname(rutaDb), { recursive: true });
 const db = new DbNode(rutaDb);
 const app = crearApp(db, config);
+const publico = process.env.GCHAT_PUBLICO ?? "./publico";
+
+async function atender(req: Request): Promise<Response> {
+  if (req.method === "GET" || req.method === "HEAD") {
+    const medio = await servirMedio(publico, new URL(req.url).pathname);
+    if (medio) return medio;
+  }
+  return app(req);
+}
 
 function aRequest(req: IncomingMessage): Request {
   const host = req.headers.host ?? "localhost";
@@ -40,7 +50,7 @@ async function responder(res: ServerResponse, r: Response, head: boolean): Promi
 }
 
 const servidor = createServer((req, res) => {
-  app(aRequest(req))
+  atender(aRequest(req))
     .then((r) => responder(res, r, req.method === "HEAD"))
     .catch(() => {
       res.statusCode = 500;

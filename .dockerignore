@@ -9,5 +9,6 @@ coverage
 .env.*
 !.env.example
 docs
+arte
 test
 *.db

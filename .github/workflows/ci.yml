@@ -51,14 +51,15 @@ jobs:
         run: npm run tipos
       - name: Pruebas con cobertura mínima (90 % líneas, 85 % ramas)
         run: npm run cobertura
-      - name: Compilar y probar la CLI con el catálogo de ejemplo
+      - name: Compilar y probar la CLI con la tienda publicada
         env:
           GCHAT_DB: /tmp/ci.db
         run: |
           npm run build
-          npm run gchat -- cargar ejemplos/negocio.json ejemplos/catalogo.csv
-          npm run gchat -- buscar "torta" | tee busqueda.txt
-          grep -q "2 resultado(s)" busqueda.txt
+          npm run gchat -- cargar tienda/negocio.json tienda/catalogo.csv | tee carga.txt
+          grep -q "0 fila(s) con errores" carga.txt
+          npm run gchat -- buscar "pagina web" | tee busqueda.txt
+          grep -q "desde" busqueda.txt
 
   worker:
     name: Cloudflare Worker (compilación sin desplegar)
@@ -96,7 +97,7 @@ jobs:
           cache: npm
       - name: Dependencias para la prueba con el cliente MCP oficial
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Levantar con Compose, cargar el ejemplo y probar de punta a punta
+      - name: Levantar con Compose, cargar la tienda y probar de punta a punta
         run: |
           docker compose up -d --wait gchat
           docker compose --profile demo run --rm semilla

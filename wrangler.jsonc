@@ -8,6 +8,8 @@
   "name": "gchat",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
+  // Fotos y fuentes de la vitrina. Cloudflare las entrega sin pasar por el Worker.
+  "assets": { "directory": "./publico" },
   "d1_databases": [
     {
       "binding": "DB",
@@ -16,11 +18,12 @@
       "migrations_dir": "migraciones"
     }
   ],
-  // Revisa la hoja publicada (GCHAT_HOJA_CSV) cada 6 horas; si no cambió, no hace nada.
+  // Lee la hoja publicada (GCHAT_HOJA_CSV) cada 6 horas; si no cambió, no toca el catálogo.
   "triggers": { "crons": ["0 */6 * * *"] },
   "vars": {
     // Vacío = se usa el dominio de la petición (gchat.<tu-cuenta>.workers.dev).
     "GCHAT_URL_BASE": "",
+    // Hoja de Google publicada como CSV. Es de solo lectura y ya es pública: puede ir en el repositorio.
     "GCHAT_HOJA_CSV": "",
     "GCHAT_ORIGENES_MCP": ""
   },

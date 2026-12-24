@@ -1,0 +1,26 @@
+{
+  "nombre": "Aldaba Software",
+  "tipo": "servicios",
+  "lema": "Que tus clientes toquen tu puerta.",
+  "descripcion": "Desarrollamos sistemas, aplicaciones y páginas web a medida para que tu negocio organice sus procesos, atienda mejor y automatice tareas. Somos tres desarrolladores de Cuenca.",
+  "whatsapp": "0981228046",
+  "ciudad": "Cuenca",
+  "provincia": "Azuay",
+  "pais": "EC",
+  "cobertura": "En Cuenca, presencial, híbrido o remoto. En el resto del Ecuador, remoto.",
+  "horario": [
+    {
+      "dias": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      "abre": "07:00",
+      "cierra": "22:00"
+    }
+  ],
+  "moneda": "USD",
+  "notaPrecios": "Son precios de partida, con impuestos incluidos. Después de conversar recibes una propuesta por escrito con alcance, tiempo y precio cerrado.",
+  "impuestosIncluidos": true,
+  "correo": "soporte.aldaba.pro@outlook.com",
+  "web": "https://aldaba-software.netlify.app/",
+  "redes": ["https://www.instagram.com/aldaba.pro/", "https://www.tiktok.com/@aldaba.software"],
+  "portada": "/medios/puerta-aldaba.webp",
+  "logo": "/medios/aldaba.webp"
+}

@@ -17,7 +17,8 @@ WORKDIR /app
 COPY --from=construir /app/node_modules ./node_modules
 COPY --from=construir /app/dist ./dist
 COPY package.json ./
-COPY ejemplos ./ejemplos
+COPY tienda ./tienda
+COPY publico ./publico
 COPY --from=construir --chown=10001:10001 /datos /datos
 USER 10001:10001
 VOLUME ["/datos"]

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { migrar } from "../src/almacen/repositorio.js";
 import { DbNode } from "../src/almacen/sqlite-node.js";
 import { crearApp } from "../src/app.js";
-import { AGENTE, appConCatalogo, CONFIG, NEGOCIO, post, TOKEN } from "./ayuda.js";
+import { AGENTE, appConCatalogo, CONFIG, CSV, NEGOCIO, post, TOKEN } from "./ayuda.js";
 
 const get = (ruta: string, cabeceras: Record<string, string> = {}) =>
   new Request(`https://dulces.example.com${ruta}`, { headers: cabeceras });
@@ -166,6 +166,43 @@ describe("API HTTP", () => {
     ).toBe(405);
     const sinToken = crearApp(db, { ...CONFIG, tokenAdmin: null });
     expect((await sinToken(put("/admin/negocio", "{}"))).status).toBe(404);
+  });
+
+  it("sincroniza la hoja a pedido y desde ahí manda la hoja", async () => {
+    const { db } = await appConCatalogo();
+    const auth = { authorization: `Bearer ${TOKEN}` };
+    const pedir = (app: ReturnType<typeof crearApp>, cabeceras: Record<string, string> = auth) =>
+      app(
+        new Request("https://dulces.example.com/admin/sincronizar", {
+          method: "POST",
+          headers: cabeceras,
+        }),
+      );
+    expect((await pedir(crearApp(db, CONFIG))).status).toBe(409);
+    let hoja = CSV;
+    const conHoja = crearApp(
+      db,
+      { ...CONFIG, hojaCsv: "https://docs.google.com/hoja.csv" },
+      (async () => new Response(hoja)) as unknown as typeof fetch,
+    );
+    expect((await pedir(conHoja, {})).status).toBe(401);
+    // Mismo contenido que lo cargado a mano: se importa una vez para anotar el nuevo origen.
+    expect(await (await pedir(conHoja)).json()).toMatchObject({
+      estado: "importado",
+      origen: "docs.google.com",
+    });
+    expect(await (await pedir(conHoja)).json()).toEqual({ estado: "sin-cambios" });
+    hoja = "nombre,precio\nPan,desde $2 al mes";
+    expect(await (await pedir(conHoja)).json()).toMatchObject({ productos: 1 });
+    hoja = "nombre,precio\nPan,consultar";
+    expect((await pedir(conHoja)).status).toBe(422);
+    const estado = await conHoja(
+      new Request("https://dulces.example.com/admin/estado", { headers: auth }),
+    );
+    expect(await estado.json()).toMatchObject({
+      hoja_configurada: true,
+      ultima_importacion: { productos: 1 },
+    });
   });
 
   it("responde 500 sin filtrar detalles si la base falla", async () => {

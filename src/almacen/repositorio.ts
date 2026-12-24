@@ -1,5 +1,6 @@
+import { NEGOCIO_BASE } from "../dominio/negocio.js";
 import { huella } from "../dominio/texto.js";
-import type { Negocio, Producto, Variante } from "../dominio/tipos.js";
+import type { Negocio, Periodo, Producto, Variante } from "../dominio/tipos.js";
 import {
   type Db,
   insercionesMultiples,
@@ -8,7 +9,7 @@ import {
   trozos,
   type Valor,
 } from "./db.js";
-import { ESQUEMA } from "./esquema.js";
+import { COLUMNAS_NUEVAS, ESQUEMA, sqlColumna } from "./esquema.js";
 
 interface FilaProducto {
   id: string;
@@ -25,6 +26,8 @@ interface FilaVariante {
   titulo: string;
   opciones: string;
   precio_centavos: number;
+  precio_desde: number;
+  periodo: Periodo | null;
   disponible: number;
 }
 
@@ -54,6 +57,16 @@ export interface ResumenImportacion {
 
 export async function migrar(db: Db): Promise<void> {
   await db.lote(ESQUEMA.map((sql) => ({ sql })));
+  for (const c of COLUMNAS_NUEVAS) {
+    const hay = await db.todos<{ name: string }>(`PRAGMA table_info(${c.tabla})`);
+    if (hay.some((x) => x.name === c.columna)) continue;
+    try {
+      await db.lote([{ sql: sqlColumna(c) }]);
+    } catch (e) {
+      // Otra instancia del Worker pudo agregarla entre la consulta y este paso.
+      if (!/duplicate column name/i.test(e instanceof Error ? e.message : String(e))) throw e;
+    }
+  }
 }
 
 export async function guardarNegocio(db: Db, negocio: Negocio, ahora = new Date()): Promise<void> {
@@ -68,7 +81,8 @@ export async function guardarNegocio(db: Db, negocio: Negocio, ahora = new Date(
 
 export async function leerNegocio(db: Db): Promise<Negocio | null> {
   const fila = await db.primero<{ datos: string }>("SELECT datos FROM negocio WHERE id = 1");
-  return fila ? (JSON.parse(fila.datos) as Negocio) : null;
+  // Un negocio guardado por una versión anterior no trae los campos nuevos: se completan aquí.
+  return fila ? { ...NEGOCIO_BASE, ...(JSON.parse(fila.datos) as Negocio) } : null;
 }
 
 /** Reemplaza todo el catálogo en una transacción: la hoja de la pyme es la fuente de verdad. */
@@ -105,6 +119,8 @@ export async function reemplazarCatalogo(
         "titulo",
         "opciones",
         "precio_centavos",
+        "precio_desde",
+        "periodo",
         "disponible",
         "posicion",
       ],
@@ -116,6 +132,8 @@ export async function reemplazarCatalogo(
           v.titulo,
           JSON.stringify(v.opciones),
           v.precioCentavos,
+          v.desde ? 1 : 0,
+          v.periodo,
           v.disponible ? 1 : 0,
           i,
         ]),
@@ -164,7 +182,7 @@ async function conVariantes(db: Db, filas: FilaProducto[]): Promise<Producto[]> 
   )) {
     variantes.push(
       ...(await db.todos<FilaVariante>(
-        `SELECT id, producto_id, sku, titulo, opciones, precio_centavos, disponible FROM variante
+        `SELECT id, producto_id, sku, titulo, opciones, precio_centavos, precio_desde, periodo, disponible FROM variante
          WHERE producto_id IN (${grupo.map(() => "?").join(", ")}) ORDER BY posicion`,
         grupo,
       )),
@@ -179,6 +197,8 @@ async function conVariantes(db: Db, filas: FilaProducto[]): Promise<Producto[]> 
       titulo: v.titulo,
       opciones: JSON.parse(v.opciones) as [string, string][],
       precioCentavos: v.precio_centavos,
+      desde: v.precio_desde === 1,
+      periodo: v.periodo,
       disponible: v.disponible === 1,
     });
     porProducto.set(v.producto_id, lista);
@@ -194,22 +214,34 @@ async function conVariantes(db: Db, filas: FilaProducto[]): Promise<Producto[]> 
   }));
 }
 
-/** Palabras de la consulta como prefijos FTS5; plural simple del español ("panes" → "pan*"). */
+// Palabras que no dicen qué se busca: "necesito una página web para mi negocio" es "página web negocio".
+const VACIAS = new Set(
+  "a al con de del el en es la las lo los me mi mis o para por que se su sus tu tus un una unas unos y busco necesito quiero".split(
+    " ",
+  ),
+);
+
+/**
+ * Palabras de la consulta para FTS5, con plural simple del español ("panes" → "pan"). Las de más de
+ * tres letras buscan por prefijo; las cortas, exactas: "bot" no debe traer "botón".
+ */
 export function consultaFts(texto: string, modo: "y" | "o"): string | null {
-  const palabras = texto
+  const todas = texto
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((p) => p.length > 0)
-    .slice(0, 8)
-    .map((p) => {
-      if (p.length > 4 && p.endsWith("es")) return p.slice(0, -2);
-      if (p.length > 3 && p.endsWith("s")) return p.slice(0, -1);
-      return p;
-    });
+    .filter((p) => p.length > 0);
+  const utiles = todas.filter((p) => !VACIAS.has(p));
+  const palabras = (utiles.length ? utiles : todas).slice(0, 8).map((p) => {
+    if (p.length > 4 && p.endsWith("es")) return p.slice(0, -2);
+    if (p.length > 3 && p.endsWith("s")) return p.slice(0, -1);
+    return p;
+  });
   if (palabras.length === 0) return null;
-  return palabras.map((p) => `"${p}"*`).join(modo === "y" ? " " : " OR ");
+  return palabras
+    .map((p) => (p.length > 3 ? `"${p}"*` : `"${p}"`))
+    .join(modo === "y" ? " " : " OR ");
 }
 
 function filtros(b: Busqueda): { sql: string; params: Valor[] } {

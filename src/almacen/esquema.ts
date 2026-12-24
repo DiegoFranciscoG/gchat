@@ -1,6 +1,6 @@
 /**
- * Esquema de la base. Es la misma para SQLite en Node y para D1; migraciones/0001_inicial.sql
- * tiene el mismo contenido (una prueba verifica que no se separen).
+ * Esquema de la base. Es la misma para SQLite en Node y para D1; los archivos de migraciones/
+ * tienen el mismo contenido (una prueba verifica que no se separen).
  */
 export const ESQUEMA: string[] = [
   `CREATE TABLE IF NOT EXISTS negocio (
@@ -44,6 +44,31 @@ export const ESQUEMA: string[] = [
   errores TEXT NOT NULL CHECK (json_valid(errores))
 )`,
 ];
+
+/**
+ * Columnas que llegaron después del esquema inicial. SQLite no tiene ADD COLUMN IF NOT EXISTS, así
+ * que migrar() mira qué columnas hay y agrega solo las que faltan.
+ */
+export const COLUMNAS_NUEVAS = [
+  {
+    tabla: "variante",
+    columna: "precio_desde",
+    definicion: "INTEGER NOT NULL DEFAULT 0 CHECK (precio_desde IN (0, 1))",
+  },
+  {
+    tabla: "variante",
+    columna: "periodo",
+    definicion: "TEXT CHECK (periodo IN ('mes', 'ano'))",
+  },
+] as const;
+
+export function sqlColumna(c: (typeof COLUMNAS_NUEVAS)[number]): string {
+  return `ALTER TABLE ${c.tabla} ADD COLUMN ${c.columna} ${c.definicion}`;
+}
+
+export function columnasComoArchivo(): string {
+  return `-- GChat: precios de partida ("desde") y cobro por periodo. Generado desde src/almacen/esquema.ts.\n${COLUMNAS_NUEVAS.map((c) => `${sqlColumna(c)};`).join("\n")}\n`;
+}
 
 export function esquemaComoArchivo(): string {
   return `-- GChat: esquema inicial (SQLite / Cloudflare D1). Generado desde src/almacen/esquema.ts.\n${ESQUEMA.map((s) => `${s};`).join("\n\n")}\n`;

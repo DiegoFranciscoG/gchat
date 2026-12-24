@@ -12,7 +12,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --disable-warning=ExperimentalWarning dist/node.js",
     "gchat": "node --disable-warning=ExperimentalWarning dist/cli.js",
-    "vista-previa": "npm run build && npm run gchat -- cargar ejemplos/negocio.json ejemplos/catalogo.csv && npm start",
+    "vista-previa": "npm run build && npm run gchat -- cargar tienda/negocio.json tienda/catalogo.csv && npm start",
     "test": "NODE_OPTIONS=--disable-warning=ExperimentalWarning vitest run",
     "cobertura": "NODE_OPTIONS=--disable-warning=ExperimentalWarning vitest run --coverage",
     "tipos": "tsc --noEmit -p tsconfig.json",

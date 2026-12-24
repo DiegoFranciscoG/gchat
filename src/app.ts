@@ -23,7 +23,13 @@ import {
 } from "./http.js";
 import { CsvInvalido } from "./importar/csv.js";
 import { ServidorMcp } from "./mcp/servidor.js";
-import { configurarNegocio, ImportacionRechazada, importarCsv, MAX_BYTES_CSV } from "./servicio.js";
+import {
+  configurarNegocio,
+  ImportacionRechazada,
+  importarCsv,
+  MAX_BYTES_CSV,
+  sincronizarDesdeUrl,
+} from "./servicio.js";
 import {
   buscarCatalogo,
   consultarCatalogo,
@@ -39,6 +45,7 @@ import {
 } from "./ucp/esquemas.js";
 import { perfilUcp } from "./ucp/perfil.js";
 import { FUENTE_WOFF2_BASE64 } from "./web/fuente.js";
+import { ESTILOS_SERVICIOS, fichaServicio, inicioServicios } from "./web/servicios.js";
 import {
   ESTILOS,
   llmsTxt,
@@ -73,7 +80,11 @@ function errorUcp(
   );
 }
 
-export function crearApp(db: Db, config: Config): (req: Request) => Promise<Response> {
+export function crearApp(
+  db: Db,
+  config: Config,
+  fetchFn: typeof fetch = fetch,
+): (req: Request) => Promise<Response> {
   let lista: Promise<void> | null = null;
   const mcp = new ServidorMcp(db, config);
 
@@ -180,10 +191,16 @@ export function crearApp(db: Db, config: Config): (req: Request) => Promise<Resp
         const r = await importarCsv(db, await leerCuerpo(req, MAX_BYTES_CSV), "admin");
         return json({ estado: "importado", ...r });
       }
+      if (ruta === "/admin/sincronizar" && req.method === "POST") {
+        if (!config.hojaCsv) return json({ error: "falta GCHAT_HOJA_CSV" }, 409);
+        const r = await sincronizarDesdeUrl(db, config.hojaCsv, fetchFn);
+        return json(r === "sin-cambios" ? { estado: r } : { estado: "importado", ...r });
+      }
       if (ruta === "/admin/estado" && req.method === "GET") {
         return json({
           negocio: await leerNegocio(db),
           ultima_importacion: await ultimaImportacion(db),
+          hoja_configurada: config.hojaCsv !== null,
         });
       }
     } catch (e) {
@@ -201,9 +218,13 @@ export function crearApp(db: Db, config: Config): (req: Request) => Promise<Resp
 
   async function web(ruta: string, url: URL): Promise<Response> {
     const negocio = await leerNegocio(db);
+    const actualizado = (await ultimaImportacion(db))?.en ?? null;
     if (ruta === "/llms.txt") {
       const r = await buscar(db, { desde: 0, limite: 200 });
-      return texto(llmsTxt(negocio, r.productos, config), "text/markdown; charset=utf-8");
+      return texto(
+        llmsTxt(negocio, r.productos, config, actualizado),
+        "text/markdown; charset=utf-8",
+      );
     }
     if (ruta === "/sitemap.xml") {
       const r = await buscar(db, { desde: 0, limite: 5000 });
@@ -217,7 +238,8 @@ export function crearApp(db: Db, config: Config): (req: Request) => Promise<Resp
     if (ruta === "/") {
       const q = (url.searchParams.get("q") ?? "").slice(0, 200).trim();
       const r = await buscar(db, { ...(q ? { consulta: q } : {}), desde: 0, limite: 500 });
-      return html(paginaInicio(negocio, r.productos, config, q, r.total));
+      const inicio = negocio.tipo === "servicios" ? inicioServicios : paginaInicio;
+      return html(inicio(negocio, r.productos, config, q, r.total, actualizado));
     }
     const m = /^\/p\/([a-z0-9-]{1,80})$/.exec(ruta);
     const producto = m ? await porHandle(db, m[1] as string) : null;
@@ -225,7 +247,8 @@ export function crearApp(db: Db, config: Config): (req: Request) => Promise<Resp
     const relacionados = producto.categoria
       ? (await buscar(db, { categorias: [producto.categoria], desde: 0, limite: 5 })).productos
       : [];
-    return html(paginaProducto(negocio, producto, config, relacionados));
+    const ficha = negocio.tipo === "servicios" ? fichaServicio : paginaProducto;
+    return html(ficha(negocio, producto, config, relacionados, actualizado));
   }
 
   return async (req: Request): Promise<Response> => {
@@ -236,6 +259,10 @@ export function crearApp(db: Db, config: Config): (req: Request) => Promise<Resp
       if (ruta === "/salud") return json({ estado: "ok" });
       if (ruta === "/estilos.css")
         return texto(ESTILOS, "text/css; charset=utf-8", 200, {
+          "cache-control": "public, max-age=86400",
+        });
+      if (ruta === "/servicios.css")
+        return texto(ESTILOS_SERVICIOS, "text/css; charset=utf-8", 200, {
           "cache-control": "public, max-age=86400",
         });
       if (ruta === RUTA_FUENTE)

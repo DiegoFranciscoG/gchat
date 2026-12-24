@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type D1Like, type D1Stmt, DbD1 } from "../src/almacen/d1.js";
 import { insercionesMultiples, MAX_PARAMETROS, type Valor } from "../src/almacen/db.js";
-import { esquemaComoArchivo } from "../src/almacen/esquema.js";
+import { columnasComoArchivo, ESQUEMA, esquemaComoArchivo } from "../src/almacen/esquema.js";
 import {
   buscar,
   categorias,
@@ -93,13 +93,46 @@ describe("repositorio", () => {
   });
 
   it("consultaFts escapa la entrada y arma prefijos", () => {
-    expect(consultaFts('torta" OR 1=1 --', "y")).toBe('"torta"* "or"* "1"* "1"*');
+    expect(consultaFts('torta" OR 1=1 --', "y")).toBe('"torta"* "or" "1" "1"');
+    expect(consultaFts("necesito una web para mi negocio", "y")).toBe('"web" "negocio"*');
+    expect(consultaFts("para mi", "y")).toBe('"para"* "mi"');
     expect(consultaFts("flores rosas", "o")).toBe('"flor"* OR "rosa"*');
     expect(consultaFts("  ", "y")).toBeNull();
   });
 
   it("la migración de D1 coincide con el esquema del código", () => {
     expect(readFileSync("migraciones/0001_inicial.sql", "utf8")).toBe(esquemaComoArchivo());
+    expect(readFileSync("migraciones/0002_precios_desde.sql", "utf8")).toBe(columnasComoArchivo());
+  });
+
+  it("actualiza una base creada por la versión anterior sin perder el catálogo", async () => {
+    const db = new DbNode(":memory:");
+    await db.lote(ESQUEMA.map((sql) => ({ sql })));
+    await db.lote([
+      { sql: `INSERT INTO negocio VALUES (1, '{"nombre":"Vieja","moneda":"USD"}', '2026-12-20')` },
+      { sql: "INSERT INTO producto VALUES ('p1', 'pan', 'Pan', '', NULL, NULL, 0)" },
+      { sql: "INSERT INTO variante VALUES ('v1', 'p1', NULL, 'Pan', '[]', 35, 1, 0)" },
+    ]);
+    await migrar(db);
+    await migrar(db); // repetirla no falla ni duplica columnas
+    expect((await porHandle(db, "pan"))?.variantes[0]).toMatchObject({
+      precioCentavos: 35,
+      desde: false,
+      periodo: null,
+    });
+    expect(await leerNegocio(db)).toMatchObject({ nombre: "Vieja", tipo: "tienda", redes: [] });
+  });
+
+  it("si otra instancia agregó la columna un instante antes, sigue; otros errores sí se ven", async () => {
+    const conError = (mensaje: string) => ({
+      todos: async () => [],
+      primero: async () => null,
+      lote: async (s: { sql: string }[]) => {
+        if (s[0]?.sql.startsWith("ALTER")) throw new Error(mensaje);
+      },
+    });
+    await expect(migrar(conError("duplicate column name: periodo"))).resolves.toBeUndefined();
+    await expect(migrar(conError("disco lleno"))).rejects.toThrow("disco lleno");
   });
 
   it("el adaptador de D1 traduce las llamadas (probado sobre SQLite)", async () => {

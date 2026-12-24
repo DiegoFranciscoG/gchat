@@ -43,7 +43,7 @@ const SEGURIDAD: Record<string, string> = {
 };
 
 export const CSP_HTML =
-  "default-src 'none'; img-src https: data:; style-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+  "default-src 'none'; img-src 'self' https: data:; style-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 export function json(datos: unknown, estado = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(datos), {

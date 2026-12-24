@@ -1,8 +1,9 @@
 /**
  * Precios escritos como los escribe una pyme en una hoja de cálculo: "$12,50", "12.5",
- * "1.250,00", "USD 3". Se convierten a centavos enteros para no arrastrar errores de coma
- * flotante.
+ * "1.250,00", "USD 3", "desde $240", "desde $20 al mes". Se convierten a centavos enteros para no
+ * arrastrar errores de coma flotante.
  */
+import type { Periodo, Precio } from "./tipos.js";
 
 const MAXIMO_CENTAVOS = 100_000_000; // USD 1.000.000
 
@@ -31,6 +32,36 @@ export function aCentavos(texto: string): number {
   return centavos;
 }
 
+const DESDE = /^\s*(?:desde|a\s+partir\s+de)\b/i;
+const PERIODOS: [RegExp, Periodo][] = [
+  [/(?:\/|\bal|\bpor|\bcada)\s*mes\s*$|\bmensual(?:es)?\s*$/i, "mes"],
+  [/(?:\/|\bal|\bpor|\bcada)\s*año\s*$|\banual(?:es)?\s*$/i, "ano"],
+];
+
+/** Lee la celda completa: si es un precio de partida, cuánto es y cada cuánto se cobra. */
+export function leerPrecio(texto: string): Precio {
+  let resto = texto.normalize("NFC").trim();
+  const desde = DESDE.test(resto);
+  resto = resto.replace(DESDE, "");
+  let periodo: Periodo | null = null;
+  for (const [patron, valor] of PERIODOS) {
+    if (patron.test(resto)) {
+      periodo = valor;
+      resto = resto.replace(patron, "");
+      break;
+    }
+  }
+  try {
+    return { precioCentavos: aCentavos(resto), desde, periodo };
+  } catch (e) {
+    // El aviso cita la celda como la escribió la persona, no el pedazo que quedó.
+    if (e instanceof PrecioInvalido && resto.trim() !== texto.trim()) {
+      throw new PrecioInvalido(`precio no reconocido: "${texto.trim()}"`);
+    }
+    throw e;
+  }
+}
+
 /** Deja solo un punto como separador decimal. */
 function normalizarSeparadores(s: string): string {
   const coma = s.lastIndexOf(",");
@@ -56,11 +87,32 @@ function normalizarSeparadores(s: string): string {
   return s; // varios separadores sin patrón de miles: se rechaza más arriba
 }
 
-const formato = new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD" });
+const formatos = new Map<string, Intl.NumberFormat>();
 
-export function formatearCentavos(centavos: number, moneda = "USD"): string {
-  if (moneda === "USD") return formato.format(centavos / 100);
-  return new Intl.NumberFormat("es-EC", { style: "currency", currency: moneda }).format(
-    centavos / 100,
-  );
+/** `corto` quita los decimales de los montos enteros: "$240" en lugar de "$240,00". */
+export function formatearCentavos(centavos: number, moneda = "USD", corto = false): string {
+  const clave = `${moneda}${corto ? "-corto" : ""}`;
+  let formato = formatos.get(clave);
+  if (!formato) {
+    formato = new Intl.NumberFormat("es-EC", {
+      style: "currency",
+      currency: moneda,
+      trailingZeroDisplay: corto ? "stripIfInteger" : "auto",
+    });
+    formatos.set(clave, formato);
+  }
+  return formato.format(centavos / 100);
+}
+
+export const COBRO: Record<Periodo, string> = { mes: "al mes", ano: "al año" };
+
+/** "$18,00", "desde $240", "desde $20 al mes". */
+export function textoPrecio(p: Precio, moneda = "USD", corto = false): string {
+  return [
+    p.desde ? "desde" : "",
+    formatearCentavos(p.precioCentavos, moneda, corto),
+    p.periodo ? COBRO[p.periodo] : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

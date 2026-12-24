@@ -32,7 +32,7 @@ const META_SERVIDOR = "io.modelcontextprotocol/serverInfo";
 const VERSION_NO_SOPORTADA = -32022;
 const INFO_SERVIDOR = { name: "gchat", version: VERSION };
 const INSTRUCCIONES =
-  "Catálogo de un negocio local que vende por WhatsApp. Busca con search_catalog, revisa detalles con get_product y arma el pedido con pedido_whatsapp: devuelve un enlace que la persona abre para confirmar con el negocio. Los precios vienen en centavos.";
+  'Catálogo de un negocio local que vende por WhatsApp. Busca con search_catalog, revisa detalles con get_product y arma el pedido con pedido_whatsapp: devuelve un enlace que la persona abre para confirmar con el negocio. Los precios vienen en centavos. Si messages trae starting_price, di que el precio es "desde"; si trae un cobro mensual o anual, dilo también: no lo presentes como precio final ni lo sumes al pago único.';
 
 const catalogo = (propiedades: Record<string, unknown>, requeridas: string[] = []) => ({
   type: "object",
@@ -50,9 +50,9 @@ const catalogo = (propiedades: Record<string, unknown>, requeridas: string[] = [
 export const HERRAMIENTAS = [
   {
     name: "search_catalog",
-    title: "Buscar productos",
+    title: "Buscar productos o servicios",
     description:
-      "Busca productos del negocio por texto libre, categoría o rango de precio (centavos).",
+      "Busca productos o servicios del negocio por texto libre, categoría o rango de precio (centavos).",
     inputSchema: catalogo({
       query: { type: "string", maxLength: 200 },
       filters: {
@@ -107,7 +107,7 @@ export const HERRAMIENTAS = [
     name: "pedido_whatsapp",
     title: "Armar pedido por WhatsApp",
     description:
-      "Calcula el total y devuelve el enlace de WhatsApp con el pedido escrito. No envía nada: la persona abre el enlace y confirma con el negocio.",
+      "Calcula el total (lo mensual o anual va aparte) y devuelve el enlace de WhatsApp con el pedido escrito. No envía nada: la persona abre el enlace y confirma con el negocio.",
     inputSchema: {
       type: "object",
       properties: {
@@ -132,7 +132,8 @@ export const HERRAMIENTAS = [
   {
     name: "info_negocio",
     title: "Datos del negocio",
-    description: "Nombre, ciudad, dirección, horario y WhatsApp del negocio.",
+    description:
+      "Nombre, ciudad, zona que atiende, horario, WhatsApp y qué significan sus precios.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -311,13 +312,19 @@ export class ServidorMcp {
       case "info_negocio":
         return resultadoHerramienta({
           nombre: negocio.nombre,
+          tipo: negocio.tipo,
           descripcion: negocio.descripcion,
           ciudad: negocio.ciudad,
           provincia: negocio.provincia,
           direccion: negocio.direccion,
+          cobertura: negocio.cobertura,
           horario: negocio.horario,
           whatsapp: `https://wa.me/${negocio.whatsapp}`,
           moneda: negocio.moneda,
+          nota_precios: negocio.notaPrecios,
+          correo: negocio.correo,
+          web: negocio.web,
+          redes: negocio.redes,
           vitrina: this.config.urlBase,
         });
       default:

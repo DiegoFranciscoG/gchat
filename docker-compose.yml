@@ -1,5 +1,5 @@
 # docker compose up --build                      → vitrina, UCP y MCP en http://localhost:8787
-# docker compose --profile demo run --rm semilla → carga el negocio y el catálogo de ejemplo
+# docker compose --profile demo run --rm semilla → carga la tienda de tienda/ (Aldaba Software)
 services:
   gchat:
     build: .
@@ -26,7 +26,7 @@ services:
   semilla:
     image: gchat:0.1.0
     profiles: [demo]
-    command: ["dist/cli.js", "cargar", "ejemplos/negocio.json", "ejemplos/catalogo.csv"]
+    command: ["dist/cli.js", "cargar", "tienda/negocio.json", "tienda/catalogo.csv"]
     volumes:
       - gchat-datos:/datos
     read_only: true

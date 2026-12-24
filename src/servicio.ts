@@ -88,7 +88,10 @@ export async function sincronizarDesdeUrl(
     if (e instanceof CuerpoDemasiadoGrande) throw new ImportacionRechazada("el CSV pasa de 2 MB");
     throw e;
   }
+  const origen = new URL(url).hostname;
   const anterior = await ultimaImportacion(db);
-  if (anterior?.huella === huellaCsv(texto)) return "sin-cambios";
-  return importarCsv(db, texto, new URL(url).hostname);
+  // El mismo contenido cargado a mano se vuelve a importar una vez, para que quede anotado que
+  // desde ahora manda la hoja.
+  if (anterior?.huella === huellaCsv(texto) && anterior.origen === origen) return "sin-cambios";
+  return importarCsv(db, texto, origen);
 }

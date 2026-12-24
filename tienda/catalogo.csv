@@ -1,0 +1,12 @@
+nombre,descripcion,categoria,precio,disponible,sku
+Google Maps y WhatsApp Business,"Tu negocio en Google Maps con fotos, horario y ubicación, y WhatsApp Business con los datos de tu local.",Que te encuentren,desde $60,si,ALD-MAPS
+Página web con botón de WhatsApp,"Sitio web con diseño propio, carga rápida y SEO técnico de base. El botón abre tu WhatsApp con un toque.",Que te encuentren,desde $240,si,ALD-WEB
+Menú digital con QR,El cliente escanea un código QR y ve la carta de tu local en su celular.,Que te encuentren,desde $90,si,ALD-MENU
+Catálogo y tienda virtual,"Tus productos en línea, con pedidos o pagos, en páginas que abren rápido en el celular.",Que te encuentren,desde $420,si,ALD-TIENDA
+Chatbot para WhatsApp,"Un bot que responde, toma pedidos y agenda citas mientras atiendes tu negocio.",Que te escriban,desde $150,si,ALD-BOT
+Sistema de citas y recordatorios,"Tus clientes reservan solos, tu equipo ve una misma agenda y el recordatorio sale antes de cada cita.",Que te escriban,desde $150,si,ALD-CITAS
+"Inventario, ventas y facturación SRI",Punto de venta con inventario que emite facturas y notas de crédito electrónicas del SRI. Necesitas tu firma electrónica.,Que vuelvan,desde $350,si,ALD-SRI
+Del Excel a un sistema web,"Lo que hoy llevas en Excel, en un sistema web con usuarios y permisos.",Que vuelvan,desde $300,si,ALD-EXCEL
+Membresías y órdenes de trabajo,"Registro de socios y de órdenes de trabajo en un sistema web, con usuarios y permisos.",Que vuelvan,desde $300,si,ALD-ORDENES
+Limpieza de bases de datos,"Quitamos duplicados y corregimos datos incompletos o mal escritos, para que puedas confiar en tu lista.",Que vuelvan,desde $50,si,ALD-DATOS
+Mantenimiento,Soporte para tu página o tu sistema después de la entrega.,Que siga andando,desde $20 al mes,si,ALD-MANT

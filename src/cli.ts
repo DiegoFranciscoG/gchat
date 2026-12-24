@@ -4,15 +4,15 @@
  *   gchat importar <catalogo.csv>    reemplaza el catálogo con el CSV
  *   gchat sincronizar <url-csv>      descarga la hoja publicada y la importa si cambió
  *   gchat buscar <texto>             prueba la búsqueda como la haría un agente
- *   gchat cargar <negocio.json> <catalogo.csv>   las dos cosas de una vez (demo en Docker)
+ *   gchat cargar <negocio.json> <catalogo.csv>   las dos cosas de una vez
  *   gchat esquema                    imprime el SQL (para wrangler d1 migrations)
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { esquemaComoArchivo } from "./almacen/esquema.js";
+import { columnasComoArchivo, esquemaComoArchivo } from "./almacen/esquema.js";
 import { buscar, migrar } from "./almacen/repositorio.js";
 import { DbNode } from "./almacen/sqlite-node.js";
-import { formatearCentavos } from "./dominio/precio.js";
+import { textoPrecio } from "./dominio/precio.js";
 import {
   configurarNegocio,
   ImportacionRechazada,
@@ -23,7 +23,7 @@ import {
 async function main(args: string[]): Promise<number> {
   const [comando, valor, extra] = args;
   if (comando === "esquema") {
-    process.stdout.write(esquemaComoArchivo());
+    process.stdout.write(`${esquemaComoArchivo()}\n${columnasComoArchivo()}`);
     return 0;
   }
   if (
@@ -66,7 +66,7 @@ async function main(args: string[]): Promise<number> {
       const r = await buscar(db, { consulta: valor, desde: 0, limite: 10 });
       console.log(`${r.total} resultado(s) para "${valor}"`);
       for (const p of r.productos) {
-        const precios = p.variantes.map((v) => formatearCentavos(v.precioCentavos)).join(" / ");
+        const precios = p.variantes.map((v) => textoPrecio(v)).join(" / ");
         console.log(`  ${p.titulo.padEnd(32)} ${precios}`);
       }
     }

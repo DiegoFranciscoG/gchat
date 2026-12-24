@@ -5,9 +5,9 @@
  * producto. Las columnas de opciones (talla, color, sabor…) o "opcion:<Nombre>" distinguen las
  * variantes. Las filas con errores no se importan y se informan con su número de fila.
  */
-import { aCentavos, PrecioInvalido } from "../dominio/precio.js";
+import { leerPrecio, PrecioInvalido } from "../dominio/precio.js";
 import { esUrlHttps, huella, limpiar, slug } from "../dominio/texto.js";
-import type { Producto, Variante } from "../dominio/tipos.js";
+import type { Precio, Producto, Variante } from "../dominio/tipos.js";
 import { leerCsv } from "./csv.js";
 
 export const MAX_FILAS = 5000;
@@ -118,9 +118,9 @@ export function importarCatalogo(textoCsv: string): ResultadoImportacion {
       errores.push({ fila: numero, mensaje: "falta el nombre" });
       return;
     }
-    let precioCentavos: number;
+    let precio: Precio;
     try {
-      precioCentavos = aCentavos(celda(fila, "precio"));
+      precio = leerPrecio(celda(fila, "precio"));
     } catch (e) {
       errores.push({
         fila: numero,
@@ -178,7 +178,7 @@ export function importarCatalogo(textoCsv: string): ResultadoImportacion {
       sku,
       titulo: valoresOpciones.length ? valoresOpciones.map(([, v]) => v).join(" / ") : titulo,
       opciones: valoresOpciones,
-      precioCentavos,
+      ...precio,
       disponible: interpretarDisponible(celda(fila, "disponible")),
     };
     producto.variantes.push(variante);

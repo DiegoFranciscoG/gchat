@@ -37,8 +37,11 @@ console.log(`search_catalog: ${busqueda.structuredContent.pagination.total_count
 
 const disponible = productos
   .flatMap((p) => p.variants.map((v) => ({ p, v })))
-  .find(({ v }) => v.availability.available);
-assert.ok(disponible, "no hay ninguna variante disponible");
+  .find(
+    ({ v }) =>
+      v.availability.available && !v.metadata["io.github.diegofranciscog.gchat"].billing_period, // se paga una sola vez
+  );
+assert.ok(disponible, "no hay ninguna variante disponible de pago único");
 const detalle = await cliente.callTool({
   name: "get_product",
   arguments: { catalog: { id: disponible.v.id } },
@@ -52,7 +55,10 @@ const pedido = await cliente.callTool({
 });
 assert.equal(pedido.isError, false);
 assert.equal(pedido.structuredContent.total.amount, disponible.v.price.amount * 2);
-assert.match(pedido.structuredContent.whatsapp_url, /^https:\/\/wa\.me\/\d+\?text=/);
+assert.ok(
+  pedido.structuredContent.whatsapp_url.startsWith(`${negocio.structuredContent.whatsapp}?text=`),
+  "el pedido no va al WhatsApp del negocio",
+);
 console.log(
   `pedido_whatsapp: total ${pedido.structuredContent.total.amount} ${pedido.structuredContent.total.currency}`,
 );

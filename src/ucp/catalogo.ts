@@ -10,7 +10,8 @@
 import type { Db } from "../almacen/db.js";
 import { buscar, porIds } from "../almacen/repositorio.js";
 import type { Config } from "../config.js";
-import type { Negocio, Producto, Variante } from "../dominio/tipos.js";
+import { textoPrecio } from "../dominio/precio.js";
+import type { Negocio, Periodo, Producto, Variante } from "../dominio/tipos.js";
 import { enlaceWhatsapp, mensajePedido } from "../whatsapp/enlace.js";
 import {
   type EntradaBusqueda,
@@ -31,6 +32,10 @@ export interface Mensaje {
   code: string;
   content: string;
   severity?: "recoverable" | "unrecoverable";
+  /** "disclosure": quien muestre el producto debe enseñar este aviso junto al precio (UCP). */
+  presentation?: "disclosure";
+  /** JSONPath (RFC 9535) de lo que explica el aviso. */
+  path?: string;
 }
 
 export class LoteDemasiadoGrande extends Error {}
@@ -43,8 +48,35 @@ function sobre(capacidad: string, estado?: "error") {
   };
 }
 
-function precio(centavos: number, moneda: string) {
+export function precioUcp(centavos: number, moneda: string) {
   return { amount: centavos, currency: moneda };
+}
+
+const PERIODO_UCP: Record<Periodo, string> = { mes: "month", ano: "year" };
+
+/**
+ * UCP 2026-08-25 no tiene campos para "desde" ni para cobros mensuales. Sin aviso, un agente leería
+ * 24000 como precio final, así que va de dos formas: un mensaje "disclosure" que apunta al
+ * producto (parte del estándar) y los datos en la extensión propia de cada variante.
+ */
+function avisosDePrecio(productos: Producto[], negocio: Negocio, raiz: string): Mensaje[] {
+  return productos.flatMap((p, i): Mensaje[] => {
+    const desde = p.variantes.some((v) => v.desde);
+    const periodica = p.variantes.find((v) => v.periodo);
+    if (!desde && !periodica) return [];
+    const path = `${raiz.replace("#", String(i))}.price_range`;
+    const barata = p.variantes.reduce((a, b) => (b.precioCentavos < a.precioCentavos ? b : a));
+    const cuanto = textoPrecio(barata, negocio.moneda, negocio.tipo === "servicios");
+    return [
+      {
+        type: "warning",
+        code: desde ? "starting_price" : "recurring_price",
+        presentation: "disclosure",
+        path,
+        content: `${p.titulo}: ${cuanto}.${desde ? " Es un precio de partida; el valor final lo confirma el negocio." : ""}`,
+      },
+    ];
+  });
 }
 
 function opcionesDe(p: Producto) {
@@ -73,7 +105,8 @@ export function aProductoUcp(p: Producto, negocio: Negocio, config: Config) {
     id: v.id,
     ...(v.sku ? { sku: v.sku } : {}),
     title: v.titulo,
-    price: precio(v.precioCentavos, moneda),
+    description: { plain: p.descripcion },
+    price: precioUcp(v.precioCentavos, moneda),
     availability: { available: v.disponible },
     options: v.opciones.map(([name, label]) => ({ name, label })),
     tags: [] as string[],
@@ -82,12 +115,11 @@ export function aProductoUcp(p: Producto, negocio: Negocio, config: Config) {
       [EXTENSION]: {
         whatsapp_order_url: enlaceWhatsapp(
           negocio.whatsapp,
-          mensajePedido(
-            negocio.nombre,
-            [{ titulo: tituloLinea(p, v), cantidad: 1, precioCentavos: v.precioCentavos }],
-            moneda,
-          ),
+          mensajePedido(negocio, [{ ...v, titulo: tituloLinea(p, v), cantidad: 1 }]),
         ),
+        price_text: textoPrecio(v, moneda, negocio.tipo === "servicios"),
+        price_type: v.desde ? "starting_from" : "fixed",
+        ...(v.periodo ? { billing_period: PERIODO_UCP[v.periodo] } : {}),
       },
     },
   });
@@ -99,8 +131,8 @@ export function aProductoUcp(p: Producto, negocio: Negocio, config: Config) {
     url: `${config.urlBase}/p/${encodeURIComponent(p.handle)}`,
     categories: p.categoria ? [{ value: p.categoria, taxonomy: "merchant" }] : [],
     price_range: {
-      min: precio(Math.min(...precios), moneda),
-      max: precio(Math.max(...precios), moneda),
+      min: precioUcp(Math.min(...precios), moneda),
+      max: precioUcp(Math.max(...precios), moneda),
     },
     media: p.imagenUrl ? [{ type: "image", url: p.imagenUrl, alt_text: p.titulo }] : [],
     options: opcionesDe(p),
@@ -110,6 +142,7 @@ export function aProductoUcp(p: Producto, negocio: Negocio, config: Config) {
         whatsapp: `https://wa.me/${negocio.whatsapp}`,
         order_channel: "whatsapp",
         ...(negocio.ciudad ? { city: negocio.ciudad } : {}),
+        ...(negocio.cobertura ? { service_area: negocio.cobertura } : {}),
       },
     },
   };
@@ -162,7 +195,10 @@ export async function buscarCatalogo(db: Db, negocio: Negocio, config: Config, e
     limite,
   });
   const siguiente = desde + r.productos.length;
-  const mensajes = avisoMoneda(e, negocio);
+  const mensajes = [
+    ...avisoMoneda(e, negocio),
+    ...avisosDePrecio(r.productos, negocio, "$.products[#]"),
+  ];
   return {
     ucp: sobre(CAP_BUSQUEDA),
     products: r.productos.map((p) => aProductoUcp(p, negocio, config)),
@@ -192,6 +228,7 @@ export async function consultarCatalogo(
       }),
     ),
     ...avisoMoneda(e, negocio),
+    ...avisosDePrecio(r.productos, negocio, "$.products[#]"),
   ];
   return {
     ucp: sobre(CAP_CONSULTA),
@@ -271,7 +308,10 @@ export async function obtenerProducto(
     }),
   }));
   const ids = new Set(candidatas.map((v) => v.id));
-  const mensajes: Mensaje[] = [...avisoMoneda(e, negocio)];
+  const mensajes: Mensaje[] = [
+    ...avisoMoneda(e, negocio),
+    ...avisosDePrecio([{ ...p, variantes: candidatas }], negocio, "$.product"),
+  ];
   if (seleccionAplicada.length < seleccion.length) {
     mensajes.push({
       type: "info",

@@ -159,6 +159,8 @@ describe("catálogo UCP", () => {
             ["Color", "Rojo"],
           ] as [string, string][],
           precioCentavos: 1,
+          desde: false,
+          periodo: null,
           disponible: true,
         },
         {
@@ -170,6 +172,8 @@ describe("catálogo UCP", () => {
             ["Color", "Azul"],
           ] as [string, string][],
           precioCentavos: 1,
+          desde: false,
+          periodo: null,
           disponible: true,
         },
       ],

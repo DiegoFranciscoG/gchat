@@ -1,12 +1,14 @@
 export const VERSION = "0.1.0";
 
 export interface Config {
-  /** URL pública sin barra final, por ejemplo https://dulces.example.com */
+  /** URL pública sin barra final, por ejemplo https://tienda.example.com */
   urlBase: string;
   /** Token de administración; null apaga /admin. */
   tokenAdmin: string | null;
   /** Orígenes de navegador aceptados en /mcp (protección contra DNS rebinding). */
   origenesMcp: string[];
+  /** Hoja publicada como CSV que alimenta el catálogo; null = el catálogo se carga a mano. */
+  hojaCsv: string | null;
 }
 
 export function leerConfig(env: Record<string, string | undefined>): Config {
@@ -26,5 +28,6 @@ export function leerConfig(env: Record<string, string | undefined>): Config {
       .split(",")
       .map((o) => o.trim())
       .filter(Boolean),
+    hojaCsv: env.GCHAT_HOJA_CSV?.trim() || null,
   };
 }

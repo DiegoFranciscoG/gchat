@@ -13,7 +13,7 @@ Hoja de Google (publicada como CSV) o archivo CSV
             ├─ POST /ucp/catalog/*         búsqueda, consulta por id y detalle (UCP REST)
             ├─ POST /mcp                   servidor MCP: search_catalog, lookup_catalog, get_product,
             │                              pedido_whatsapp, info_negocio
-            ├─ /  y  /p/<handle>           vitrina HTML sin JavaScript + JSON-LD (Store, Product, Offer)
+            ├─ /  y  /p/<handle>           vitrina HTML sin JavaScript + JSON-LD (negocio, producto o servicio, oferta)
             ├─ /llms.txt  /sitemap.xml     para agentes y buscadores
             └─ PUT /admin/*                negocio y catálogo con token
 ```
@@ -33,7 +33,7 @@ Un mismo código (API Fetch estándar) corre en Node 22+ (Docker) y en Cloudflar
 
 **Semana 3:**
 
-- Despliegue de un piloto con un negocio real de Cuenca (con su permiso) en Cloudflare.
+- Hecho: primer negocio real publicado, Aldaba Software (servicios y precios en `tienda/`, con el formato de su hoja).
 - Varios negocios por instancia (subdominio por negocio) para que Aldaba lo ofrezca como servicio.
 - Métricas: cuántas veces un agente consultó el catálogo y cuántos enlaces de pedido se generaron.
 

@@ -25,6 +25,8 @@ GChat publica el catálogo de una pyme para personas, buscadores y agentes de IA
   palabra en un término entre comillas de FTS5, así que el usuario no puede escribir operadores.
 - **Hoja equivocada o vacía:** si una importación no deja ningún producto válido, el catálogo actual
   no se toca.
+- **Archivos fuera de lugar:** solo se sirve lo que está en `publico/medios` y `publico/fuentes`, con
+  nombres sin puntos ni barras; una foto o enlace del negocio que no sea `https` se rechaza.
 - **Errores internos:** la respuesta 500 no incluye mensajes ni rutas del servidor.
 
 ## Privacidad

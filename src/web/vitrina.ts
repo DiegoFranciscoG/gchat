@@ -1,12 +1,12 @@
 /**
- * Vitrina web: HTML liviano y sin JavaScript, diseño limpio con modo oscuro y fuente propia, con
- * datos estructurados schema.org (Store, Product, Offer) para buscadores y agentes que leen
- * páginas. Todo texto del comerciante pasa por escaparHtml; el JSON-LD por jsonParaScript.
+ * Vitrina web para tiendas de productos: HTML liviano y sin JavaScript, fotos grandes, modo oscuro
+ * y fuente propia, con datos estructurados schema.org para buscadores y agentes que leen páginas.
+ * Los negocios de servicios usan src/web/servicios.ts, que comparte de aquí los datos comunes. Todo texto del comerciante pasa por escaparHtml; el JSON-LD por jsonParaScript.
  */
 import type { Config } from "../config.js";
-import { formatearCentavos } from "../dominio/precio.js";
+import { formatearCentavos, textoPrecio } from "../dominio/precio.js";
 import { escaparHtml as h, huella, jsonParaScript, slug } from "../dominio/texto.js";
-import type { Negocio, Producto } from "../dominio/tipos.js";
+import type { Negocio, Producto, Variante } from "../dominio/tipos.js";
 import { tituloLinea } from "../ucp/catalogo.js";
 import { enlaceWhatsapp, mensajePedido } from "../whatsapp/enlace.js";
 
@@ -20,41 +20,76 @@ const ORDEN_DIAS = [
   "Sunday",
 ] as const;
 const DIAS_ES = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
+const DIAS_LARGOS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
-function rangoPrecio(p: Producto, moneda: string): string {
-  const precios = p.variantes.map((v) => v.precioCentavos);
-  const min = Math.min(...precios);
-  const max = Math.max(...precios);
-  return min === max
-    ? formatearCentavos(min, moneda)
-    : `${formatearCentavos(min, moneda)} a ${formatearCentavos(max, moneda)}`;
+/** La variante de menor precio: es la que se muestra cuando solo cabe uno. */
+export function masBarata(p: Producto): Variante {
+  return p.variantes.reduce((a, b) => (b.precioCentavos < a.precioCentavos ? b : a));
 }
 
-/** "lun–vie 07:00–19:00 · sáb 08:00–14:00": tres o más días seguidos se juntan en un rango. */
+function rangoPrecio(p: Producto, moneda: string, corto = false): string {
+  const barata = masBarata(p);
+  const max = Math.max(...p.variantes.map((v) => v.precioCentavos));
+  // "desde" ya dice que hay valores más altos; con un periodo, un rango se leería mal.
+  if (barata.precioCentavos === max || p.variantes.some((v) => v.desde || v.periodo)) {
+    const desde = barata.desde || barata.precioCentavos !== max;
+    return textoPrecio({ ...barata, desde }, moneda, corto);
+  }
+  return `${formatearCentavos(barata.precioCentavos, moneda, corto)} a ${formatearCentavos(max, moneda, corto)}`;
+}
+
+/** "24 de diciembre de 2026", en la hora del negocio. */
+export function fechaLarga(iso: string): string {
+  return new Intl.DateTimeFormat("es-EC", {
+    dateStyle: "long",
+    timeZone: "America/Guayaquil",
+  }).format(new Date(iso));
+}
+
+/** Las fotos propias se guardan como ruta; fuera de la página (og:image, JSON-LD) va completa. */
+function absoluta(ruta: string, config: Config): string {
+  return ruta.startsWith("/") ? `${config.urlBase}${ruta}` : ruta;
+}
+
+/** Junta tres o más días seguidos en un rango: lunes a viernes, no cinco nombres. */
+function tramosDias(dias: Negocio["horario"][number]["dias"], nombres: string[], a: string) {
+  const indices = dias
+    .map((d) => ORDEN_DIAS.indexOf(d as (typeof ORDEN_DIAS)[number]))
+    .filter((i) => i >= 0)
+    .sort((x, y) => x - y);
+  const tramos: string[] = [];
+  let i = 0;
+  while (i < indices.length) {
+    let j = i;
+    while (j + 1 < indices.length && indices[j + 1] === (indices[j] as number) + 1) j++;
+    const tramo = indices.slice(i, j + 1).map((k) => nombres[k]);
+    tramos.push(tramo.length >= 3 ? `${tramo[0]}${a}${tramo[tramo.length - 1]}` : tramo.join(", "));
+    i = j + 1;
+  }
+  return tramos.join(", ");
+}
+
+/** "lun–vie 07:00–19:00 · sáb 08:00–14:00" */
 export function horarioTexto(n: Negocio): string {
   return n.horario
-    .map((t) => {
-      const indices = t.dias
-        .map((d) => ORDEN_DIAS.indexOf(d as (typeof ORDEN_DIAS)[number]))
-        .filter((i) => i >= 0)
-        .sort((a, b) => a - b);
-      const tramos: string[] = [];
-      let i = 0;
-      while (i < indices.length) {
-        let j = i;
-        while (j + 1 < indices.length && indices[j + 1] === (indices[j] as number) + 1) j++;
-        const dias = indices.slice(i, j + 1).map((k) => DIAS_ES[k]);
-        tramos.push(dias.length >= 3 ? `${dias[0]}–${dias[dias.length - 1]}` : dias.join(", "));
-        i = j + 1;
-      }
-      return `${tramos.join(", ")} ${t.abre}–${t.cierra}`;
-    })
+    .map((t) => `${tramosDias(t.dias, DIAS_ES, "–")} ${t.abre}–${t.cierra}`)
     .join(" · ");
+}
+
+/** "Lunes a sábado, de 7:00 a 22:00." */
+export function horarioFrase(n: Negocio): string {
+  const hora = (h24: string) => h24.replace(/^0/, "");
+  return n.horario
+    .map((t) => {
+      const dias = tramosDias(t.dias, DIAS_LARGOS, " a ");
+      return `${dias.charAt(0).toUpperCase()}${dias.slice(1)}, de ${hora(t.abre)} a ${hora(t.cierra)}.`;
+    })
+    .join(" ");
 }
 
 const PALABRAS_VACIAS = new Set(["de", "del", "la", "las", "el", "los", "y", "con", "en", "a"]);
 
-/** Iniciales para la portada de un producto sin foto: "Torta de chocolate" → "TC". */
+/** Iniciales para la portada de un producto sin foto: "Silla de comedor" → "SC". */
 export function iniciales(titulo: string): string {
   const palabras = titulo.split(/\s+/).filter((w) => w && !PALABRAS_VACIAS.has(w.toLowerCase()));
   const primera = palabras[0];
@@ -64,14 +99,18 @@ export function iniciales(titulo: string): string {
   return `${primera[0] ?? ""}${segunda[0] ?? ""}`.toUpperCase();
 }
 
-function tienda(n: Negocio, config: Config) {
+export function negocioLd(n: Negocio, config: Config) {
   return {
-    "@type": "Store",
+    "@type": n.tipo === "servicios" ? "ProfessionalService" : "Store",
     "@id": `${config.urlBase}/#negocio`,
     name: n.nombre,
     description: n.descripcion || undefined,
     url: `${config.urlBase}/`,
-    image: n.portada || undefined,
+    image: n.portada ? absoluta(n.portada, config) : undefined,
+    logo: n.logo ? absoluta(n.logo, config) : undefined,
+    slogan: n.lema || undefined,
+    email: n.correo || undefined,
+    sameAs: n.web || n.redes.length ? [n.web, ...n.redes].filter(Boolean) : undefined,
     telephone: `+${n.whatsapp}`,
     currenciesAccepted: n.moneda,
     address: {
@@ -90,65 +129,110 @@ function tienda(n: Negocio, config: Config) {
   };
 }
 
-function productoLd(p: Producto, n: Negocio, config: Config) {
-  const url = `${config.urlBase}/p/${encodeURIComponent(p.handle)}`;
+const UNIDAD_PERIODO = { mes: "MON", ano: "ANN" } as const;
+
+/**
+ * Un precio fijo va en Offer.price. Uno de partida va como minPrice, para que nadie lo lea como el
+ * precio final; uno mensual o anual lleva su unidad (MON y ANN son códigos UN/CEFACT).
+ */
+function precioLd(v: Variante, n: Negocio) {
+  const monto = (v.precioCentavos / 100).toFixed(2);
+  const impuestos = n.impuestosIncluidos ? { valueAddedTaxIncluded: true } : {};
+  if (!v.desde && !v.periodo) return { price: monto, priceCurrency: n.moneda, ...impuestos };
   return {
-    "@type": "Product",
+    ...(v.desde ? {} : { price: monto, priceCurrency: n.moneda }),
+    priceSpecification: {
+      "@type": v.periodo ? "UnitPriceSpecification" : "PriceSpecification",
+      ...(v.desde ? { minPrice: monto } : { price: monto }),
+      priceCurrency: n.moneda,
+      ...impuestos,
+      ...(v.periodo
+        ? { unitCode: UNIDAD_PERIODO[v.periodo], unitText: v.periodo === "mes" ? "mes" : "año" }
+        : {}),
+    },
+  };
+}
+
+export function productoLd(p: Producto, n: Negocio, config: Config) {
+  const url = `${config.urlBase}/p/${encodeURIComponent(p.handle)}`;
+  const servicio = n.tipo === "servicios";
+  return {
+    "@type": servicio ? "Service" : "Product",
     "@id": `${url}#producto`,
     name: p.titulo,
     description: p.descripcion || undefined,
     image: p.imagenUrl ? [p.imagenUrl] : undefined,
     category: p.categoria ?? undefined,
     url,
+    ...(servicio
+      ? {
+          provider: { "@id": `${config.urlBase}/#negocio` },
+          areaServed: { "@type": "Country", name: n.pais },
+        }
+      : {}),
     offers: p.variantes.map((v) => ({
       "@type": "Offer",
       name: v.opciones.length ? v.titulo : undefined,
       sku: v.sku ?? undefined,
-      price: (v.precioCentavos / 100).toFixed(2),
-      priceCurrency: n.moneda,
+      ...precioLd(v, n),
       availability: v.disponible ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-      itemCondition: "https://schema.org/NewCondition",
+      itemCondition: servicio ? undefined : "https://schema.org/NewCondition",
       url,
       seller: { "@id": `${config.urlBase}/#negocio` },
     })),
   };
 }
 
-function anclaCategoria(cat: string): string {
+export function anclaCategoria(cat: string): string {
   return `cat-${slug(cat) || "otros"}`;
 }
 
-function enlaceProducto(p: Producto): string {
+export function enlaceProducto(p: Producto): string {
   return `/p/${encodeURIComponent(p.handle)}`;
 }
 
-function pagina(
-  n: Negocio | null,
-  titulo: string,
-  descripcion: string,
-  cuerpo: string,
-  ld: unknown,
-  canonica: string,
+export interface Hoja {
+  /** Ruta del CSS con su versión. */
+  estilos: string;
+  /** Fuentes que se piden antes de leer el CSS. */
+  fuentes: string[];
+  /** Valor de color-scheme. */
+  esquema: "light dark" | "light";
+}
+
+const HOJA_TIENDA = (): Hoja => ({
+  estilos: `/estilos.css?v=${VERSION_ESTILOS}`,
+  fuentes: [RUTA_FUENTE],
+  esquema: "light dark",
+});
+
+export function pagina(
+  n: Negocio,
+  config: Config,
+  hoja: Hoja,
+  datos: { titulo: string; descripcion: string; cuerpo: string; ld: unknown; ruta: string },
 ): string {
+  const { titulo, descripcion, cuerpo, ld } = datos;
+  const canonica = `${config.urlBase}${datos.ruta}`;
+  const icono = n.logo ? `<link rel="icon" href="${h(n.logo)}">\n` : "";
   return `<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="${hoja.esquema}">
 <title>${h(titulo)}</title>
 <meta name="description" content="${h(descripcion.slice(0, 160))}">
 <link rel="canonical" href="${h(canonica)}">
 <meta property="og:title" content="${h(titulo)}">
 <meta property="og:description" content="${h(descripcion.slice(0, 200))}">
-${n?.portada ? `<meta property="og:image" content="${h(n.portada)}">` : ""}
-<link rel="preload" href="${RUTA_FUENTE}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/estilos.css?v=${VERSION_ESTILOS}">
+${n.portada ? `<meta property="og:image" content="${h(absoluta(n.portada, config))}">` : ""}
+${icono}${hoja.fuentes.map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`).join("\n")}
+<link rel="stylesheet" href="${hoja.estilos}">
 <script type="application/ld+json">${jsonParaScript({ "@context": "https://schema.org", "@graph": ld })}</script>
 </head>
 <body>
 ${cuerpo}
-${n ? pie(n) : ""}
 </body>
 </html>`;
 }
@@ -173,7 +257,7 @@ function cabecera(n: Negocio, categorias: string[]): string {
 </header>`;
 }
 
-function pie(n: Negocio): string {
+function pie(n: Negocio, actualizado: string | null): string {
   const lugar = [n.direccion, n.ciudad, n.provincia].filter(Boolean).join(", ");
   const horario = n.horario.length
     ? `<ul>${horarioTexto(n)
@@ -209,7 +293,7 @@ function pie(n: Negocio): string {
   </div>
   <div class="contenedor pie-legal">
     <p>© ${new Date().getUTCFullYear()} ${h(n.nombre)}</p>
-    <p>Catálogo publicado con GChat</p>
+    <p>${actualizado ? `Catálogo actualizado el ${h(fechaLarga(actualizado))} · ` : ""}Publicado con GChat</p>
   </div>
 </footer>`;
 }
@@ -222,9 +306,9 @@ function foto(p: Producto, clase: string, ancho: number, alto: number, prioridad
 
 function tarjeta(p: Producto, n: Negocio): string {
   const agotado = p.variantes.every((v) => !v.disponible);
-  const precios = p.variantes.map((v) => v.precioCentavos);
-  const min = Math.min(...precios);
-  const varias = new Set(precios).size > 1;
+  const barata = masBarata(p);
+  const desde = barata.desde || new Set(p.variantes.map((v) => v.precioCentavos)).size > 1;
+  const precio = textoPrecio({ ...barata, desde }, n.moneda);
   return `<li class="producto-tarjeta${agotado ? " agotado" : ""}">
   <a href="${enlaceProducto(p)}">
     <span class="tarjeta-media">
@@ -233,9 +317,18 @@ function tarjeta(p: Producto, n: Negocio): string {
     </span>
     <span class="tarjeta-nombre">${h(p.titulo)}</span>
     ${p.descripcion ? `<span class="tarjeta-resumen">${h(p.descripcion)}</span>` : ""}
-    <span class="tarjeta-precio">${varias ? "Desde " : ""}${h(formatearCentavos(min, n.moneda))}${p.variantes.length > 1 ? `<span class="tarjeta-opciones">${p.variantes.length} opciones</span>` : ""}</span>
+    <span class="tarjeta-precio">${h(precio.charAt(0).toUpperCase() + precio.slice(1))}${p.variantes.length > 1 ? `<span class="tarjeta-opciones">${p.variantes.length} opciones</span>` : ""}</span>
   </a>
 </li>`;
+}
+
+export function porCategoria(productos: Producto[]): Map<string, Producto[]> {
+  const grupos = new Map<string, Producto[]>();
+  for (const p of productos) {
+    const c = p.categoria ?? "Otros";
+    grupos.set(c, [...(grupos.get(c) ?? []), p]);
+  }
+  return grupos;
 }
 
 export function paginaInicio(
@@ -244,12 +337,9 @@ export function paginaInicio(
   config: Config,
   busqueda: string,
   total: number,
+  actualizado: string | null = null,
 ): string {
-  const grupos = new Map<string, Producto[]>();
-  for (const p of productos) {
-    const c = p.categoria ?? "Otros";
-    grupos.set(c, [...(grupos.get(c) ?? []), p]);
-  }
+  const grupos = porCategoria(productos);
   const secciones = [...grupos.entries()]
     .map(
       ([cat, lista]) => `<section class="seccion" id="${anclaCategoria(cat)}">
@@ -270,7 +360,7 @@ export function paginaInicio(
   ${n.portada ? `<img class="portada-foto" src="${h(n.portada)}" alt="" width="1800" height="1000" fetchpriority="high">` : ""}
   <div class="contenedor portada-in">
     ${lugar ? `<p class="portada-lugar">${h(lugar)}</p>` : ""}
-    <h1>${h(n.nombre)}</h1>
+    <h1>${h(n.lema || n.nombre)}</h1>
     ${n.descripcion ? `<p class="portada-texto">${h(n.descripcion)}</p>` : ""}
     <div class="portada-acciones">
       <a class="boton boton-claro" href="#catalogo">Ver productos</a>
@@ -300,27 +390,27 @@ export function paginaInicio(
     ${busqueda ? `<p class="conteo">${total} resultado${total === 1 ? "" : "s"} para "${h(busqueda)}" · <a href="/">Ver todo</a></p>` : ""}
     ${productos.length ? secciones : vacio}
   </div>
-</main>`;
-  const ld = [
-    tienda(n, config),
-    {
-      "@type": "ItemList",
-      itemListElement: productos.map((p, i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        url: `${config.urlBase}${enlaceProducto(p)}`,
-      })),
-    },
-  ];
+</main>
+${pie(n, actualizado)}`;
   const enCiudad = n.ciudad ? ` en ${n.ciudad}` : "";
-  return pagina(
-    n,
-    `${n.nombre}${enCiudad}: catálogo`,
-    n.descripcion || `Catálogo de ${n.nombre}`,
+  return pagina(n, config, HOJA_TIENDA(), {
+    titulo: `${n.nombre}${enCiudad}: catálogo`,
+    descripcion: n.descripcion || `Catálogo de ${n.nombre}`,
     cuerpo,
-    ld,
-    `${config.urlBase}/`,
-  );
+    ld: [negocioLd(n, config), listaLd(productos, config)],
+    ruta: "/",
+  });
+}
+
+export function listaLd(productos: Producto[], config: Config) {
+  return {
+    "@type": "ItemList",
+    itemListElement: productos.map((p, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `${config.urlBase}${enlaceProducto(p)}`,
+    })),
+  };
 }
 
 export function paginaProducto(
@@ -328,21 +418,18 @@ export function paginaProducto(
   p: Producto,
   config: Config,
   relacionados: Producto[] = [],
+  actualizado: string | null = null,
 ): string {
   const filas = p.variantes
     .map((v) => {
       const enlace = enlaceWhatsapp(
         n.whatsapp,
-        mensajePedido(
-          n.nombre,
-          [{ titulo: tituloLinea(p, v), cantidad: 1, precioCentavos: v.precioCentavos }],
-          n.moneda,
-        ),
+        mensajePedido(n, [{ ...v, titulo: tituloLinea(p, v), cantidad: 1 }]),
       );
       return `<li class="opcion${v.disponible ? "" : " agotado"}">
   <span class="opcion-datos">
     <span class="opcion-nombre">${v.opciones.length ? h(v.titulo) : h(p.titulo)}</span>
-    <span class="opcion-precio">${h(formatearCentavos(v.precioCentavos, n.moneda))}</span>
+    <span class="opcion-precio">${h(textoPrecio(v, n.moneda))}</span>
   </span>
   ${v.disponible ? `<a class="boton" href="${h(enlace)}" rel="noopener">Pedir por WhatsApp</a>` : '<span class="opcion-agotado">Agotado</span>'}
 </li>`;
@@ -383,16 +470,15 @@ export function paginaProducto(
   </section>`
       : ""
   }
-</main>`;
-  const url = `${config.urlBase}${enlaceProducto(p)}`;
-  return pagina(
-    n,
-    `${p.titulo} · ${n.nombre}`,
-    p.descripcion || p.titulo,
+</main>
+${pie(n, actualizado)}`;
+  return pagina(n, config, HOJA_TIENDA(), {
+    titulo: `${p.titulo} · ${n.nombre}`,
+    descripcion: p.descripcion || p.titulo,
     cuerpo,
-    [tienda(n, config), productoLd(p, n, config)],
-    url,
-  );
+    ld: [negocioLd(n, config), productoLd(p, n, config)],
+    ruta: enlaceProducto(p),
+  });
 }
 
 export function paginaNoEncontrada(): string {
@@ -400,21 +486,28 @@ export function paginaNoEncontrada(): string {
 }
 
 /** llms.txt: resumen en Markdown para agentes que leen la web (propuesta llmstxt.org). */
-export function llmsTxt(n: Negocio | null, productos: Producto[], config: Config): string {
+export function llmsTxt(
+  n: Negocio | null,
+  productos: Producto[],
+  config: Config,
+  actualizado: string | null = null,
+): string {
   if (!n) return "# GChat\n\nEste catálogo todavía no está configurado.\n";
+  const servicios = n.tipo === "servicios";
   const lineas = productos
     .slice(0, 200)
     .map(
       (p) =>
-        `- [${p.titulo.replace(/[[\]]/g, "")}](${config.urlBase}/p/${encodeURIComponent(p.handle)}): ${rangoPrecio(p, n.moneda)}`,
+        `- [${p.titulo.replace(/[[\]]/g, "")}](${config.urlBase}/p/${encodeURIComponent(p.handle)}): ${rangoPrecio(p, n.moneda, servicios)}${servicios && p.descripcion ? `. ${p.descripcion}` : ""}`,
     );
+  const opcional = (etiqueta: string, valor: string) => (valor ? `\n- ${etiqueta}: ${valor}` : "");
   return `# ${n.nombre}
 
 > ${n.descripcion || `Negocio${n.ciudad ? ` en ${n.ciudad}` : ""} que vende por WhatsApp.`}
 
 - Ciudad: ${[n.ciudad, n.provincia].filter(Boolean).join(", ") || "no indicada"}
 - Horario: ${horarioTexto(n) || "no indicado"}
-- Pedidos: por WhatsApp (https://wa.me/${n.whatsapp}); el pago se acuerda con el negocio.
+- Pedidos: por WhatsApp (https://wa.me/${n.whatsapp}); el pago se acuerda con el negocio.${opcional("Zona que atiende", n.cobertura)}${opcional("Precios", n.notaPrecios)}${opcional("Web", n.web)}${opcional("Catálogo actualizado", actualizado ? fechaLarga(actualizado) : "")}
 
 ## Para agentes
 
@@ -422,7 +515,7 @@ export function llmsTxt(n: Negocio | null, productos: Producto[], config: Config
 - Catálogo UCP (REST): POST ${config.urlBase}/ucp/catalog/search, /ucp/catalog/lookup, /ucp/catalog/product
 - Servidor MCP (HTTP): ${config.urlBase}/mcp (herramientas search_catalog, lookup_catalog, get_product, pedido_whatsapp, info_negocio)
 
-## Productos
+## ${servicios ? "Servicios" : "Productos"}
 
 ${lineas.join("\n")}
 `;

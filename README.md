@@ -15,12 +15,12 @@ vitrina web con datos para buscadores, y en un enlace de **WhatsApp** con el ped
 
 **Estado:** semana 1 de 3 (núcleo completo: importador, búsqueda, UCP, MCP, vitrina, Docker y
 Worker). **Demo en vivo:** [gchat.diegofranciscog.workers.dev](https://gchat.diegofranciscog.workers.dev)
-(tienda de ejemplo; [perfil UCP](https://gchat.diegofranciscog.workers.dev/.well-known/ucp) y
+(los servicios y precios de Aldaba Software, mi equipo de desarrollo en Cuenca; [perfil UCP](https://gchat.diegofranciscog.workers.dev/.well-known/ucp) y
 servidor MCP en `/mcp`).
 
-![Vitrina de la tienda de ejemplo: portada con foto, menú de categorías y botón para pedir por WhatsApp](docs/img/vitrina-inicio.jpg)
+![Portada de Aldaba Software en GChat: puerta azul con una aldaba de latón y el lema Que tus clientes toquen tu puerta](docs/img/vitrina-inicio.jpg)
 
-![Un agente busca helados por MCP y arma el pedido: GChat devuelve el enlace de WhatsApp con el mensaje y el total](docs/img/mcp.png)
+![Un agente busca una página web por MCP y arma el pedido con mantenimiento: GChat separa el pago único del mensual y devuelve el enlace de WhatsApp](docs/img/mcp.png)
 
 ## Problema que resuelve
 
@@ -42,31 +42,34 @@ Detalle y fuentes en [docs/investigacion.md](docs/investigacion.md).
   cabeceras en español, precios como `$12,50` o `1.250,00`, filas con el mismo nombre como variantes
   (talla, sabor, tamaño o `opcion:<Nombre>`). Las filas con error no se importan y se informan con su
   número; si no queda ningún producto válido, el catálogo anterior no se toca.
+- **Precios de partida y mensuales:** en la misma celda se escribe `desde $240` o `desde $20 al mes`.
+  Ese "desde" llega entero a la vitrina, al mensaje de WhatsApp, a UCP, a MCP y a los datos para
+  buscadores, para que nadie lo lea como precio final.
 - **Catálogo UCP 2026-08-25:** perfil en `/.well-known/ucp` y API REST de búsqueda, consulta por id y
-  detalle, con precios en centavos, paginación por cursor y mensajes `not_found`.
+  detalle, con precios en centavos, paginación por cursor y mensajes `not_found`. UCP no tiene un
+  campo para "desde": GChat manda un aviso `disclosure` que apunta al precio de cada producto.
 - **Servidor MCP por HTTP:** las herramientas del enlace MCP de UCP (`search_catalog`,
-  `lookup_catalog`, `get_product`) y dos propias: `pedido_whatsapp` (total + enlace `wa.me` con el
-  mensaje) e `info_negocio`. Soporta MCP 2026-07-28 y 2025-11-25.
-- **Búsqueda en español:** FTS5 con BM25, sin tildes ("cafe" encuentra "Café"), prefijos y plural
-  simple ("panes" encuentra "pan"); si nada tiene todas las palabras, devuelve lo que tenga alguna.
+  `lookup_catalog`, `get_product`) y dos propias: `pedido_whatsapp` (pago único y cobros
+  mensuales por separado + enlace `wa.me` con el mensaje) e `info_negocio`. Soporta MCP 2026-07-28 y 2025-11-25.
+- **Búsqueda en español:** FTS5 con BM25, sin tildes ("pagina" encuentra "Página"), prefijos,
+  plural simple y sin palabras vacías ("necesito una página web para mi negocio"); si nada tiene todas las palabras, devuelve lo que tenga alguna.
 - **Opciones como las piensa un agente:** `get_product` dice qué combinaciones existen y cuáles están
   disponibles, y si no hay una variante exacta suelta primero la opción menos importante.
-- **Vitrina web sin JavaScript:** portada con foto, menú de categorías, búsqueda, fichas de producto
-  con sus opciones y botón "Pedir por WhatsApp", productos relacionados y pie con horario y contacto;
-  modo oscuro automático y fuente propia (Plus Jakarta Sans). JSON-LD `Store`, `Product` y `Offer`
-  para buscadores, además de `llms.txt`, `sitemap.xml` y `robots.txt`.
+- **Dos vitrinas sin JavaScript:** `"tipo": "servicios"` es una lista de precios sin fotos de relleno,
+  y su ficha muestra el mensaje exacto que se abrirá en WhatsApp; `"tipo": "tienda"` es para productos
+  con foto, opciones y agotados. JSON-LD `ProfessionalService` y `Service`, o `Store` y `Product`,
+  además de `llms.txt`, `sitemap.xml` y `robots.txt`.
 - **Dos formas de correr el mismo código:** Node 22+ con SQLite (Docker) y Cloudflare Workers con D1,
-  con una tarea programada que sincroniza la hoja cada 6 horas solo si cambió.
+  con una tarea programada que lee la hoja cada 6 horas. La vitrina muestra la fecha de los precios.
 
 **Próximas:** panel para subir la hoja sin usar la terminal, validación contra los esquemas oficiales
-de UCP, piloto con un negocio real de Cuenca y varios negocios por instancia.
-
+de UCP y varios negocios por instancia.
 
 <p>
-  <img src="docs/img/vitrina-catalogo.jpg" width="49%" alt="Catálogo con fotos, precio desde y número de opciones">
-  <img src="docs/img/vitrina-producto.jpg" width="49%" alt="Ficha de producto con opciones y botón de pedido por WhatsApp">
+  <img src="docs/img/vitrina-catalogo.jpg" width="49%" alt="Lista de precios de Aldaba Software por grupos: que te encuentren, que te escriban, que vuelvan">
+  <img src="docs/img/vitrina-producto.jpg" width="49%" alt="Ficha de un servicio con su precio de partida y el mensaje que se abrirá en WhatsApp">
 </p>
-<p><img src="docs/img/vitrina-movil.jpg" width="300" alt="Vitrina en el celular"></p>
+<p><img src="docs/img/vitrina-movil.jpg" width="300" alt="Portada en el celular"></p>
 
 ## Arquitectura
 
@@ -111,7 +114,7 @@ interfaz de tres métodos con un adaptador para `node:sqlite` y otro para D1.
 
 ## Modelo de datos
 
-Cinco tablas: `negocio` (una fila), `producto`, `variante` (una por fila de la hoja),
+Cinco tablas: `negocio` (una fila), `producto`, `variante` (una por fila de la hoja, con su precio),
 `producto_fts` (índice FTS5) e `importacion` (bitácora). Los ids son una huella del nombre, así que
 **no cambian entre importaciones** y un agente puede guardarlos. Detalle, reglas y formato de la hoja
 en [docs/modelo-datos.md](docs/modelo-datos.md).
@@ -122,7 +125,7 @@ en [docs/modelo-datos.md](docs/modelo-datos.md).
 
 ```bash
 docker compose up --build -d                      # vitrina, UCP y MCP en http://localhost:8787
-docker compose --profile demo run --rm semilla    # carga el negocio y el catálogo de ejemplo
+docker compose --profile demo run --rm semilla    # carga la tienda de tienda/
 ```
 
 Abre http://localhost:8787 para la vitrina y http://localhost:8787/llms.txt para ver lo que leen
@@ -132,18 +135,18 @@ los agentes.
 
 ```bash
 npm ci
-npm run vista-previa    # compila, carga la tienda de ejemplo y abre http://localhost:8787
+npm run vista-previa    # compila, carga la tienda de tienda/ y abre http://localhost:8787
 ```
 
 ### CLI
 
-![Importar el catálogo de ejemplo (con una fila de error a propósito) y buscar](docs/img/cli.png)
+![Importar los once servicios de Aldaba y buscar con las palabras de un cliente](docs/img/cli.png)
 
 ```bash
-npm run gchat -- negocio ejemplos/negocio.json     # datos del negocio
-npm run gchat -- importar ejemplos/catalogo.csv    # reemplaza el catálogo
+npm run gchat -- negocio tienda/negocio.json       # datos del negocio
+npm run gchat -- importar tienda/catalogo.csv      # reemplaza el catálogo
 npm run gchat -- sincronizar "https://docs.google.com/spreadsheets/d/e/<id>/pub?output=csv"
-npm run gchat -- buscar "torta"                    # prueba la búsqueda
+npm run gchat -- buscar "pagina web"               # prueba la búsqueda
 npm run gchat -- esquema                           # SQL para D1
 ```
 
@@ -154,14 +157,14 @@ Cualquier cliente MCP que hable HTTP (transporte "Streamable HTTP", respuestas J
 
 ```bash
 curl -s -X POST http://localhost:8787/mcp \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_catalog","arguments":{"catalog":{"query":"helado"}}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_catalog","arguments":{"catalog":{"query":"chatbot"}}}}'
 ```
 
 ### En Cloudflare a mano (plan gratuito)
 
 Funciona con cualquier cuenta: el script busca o crea la base D1 `gchat` en la cuenta con la que
 iniciaste sesión, aplica las migraciones, despliega, guarda el token de administración como secreto
-(y en tu `.env`, sin imprimirlo), carga la tienda de ejemplo si está vacía y corre la prueba en vivo.
+(y en tu `.env`, sin imprimirlo), carga la tienda de `tienda/` y corre la prueba en vivo.
 No cambia archivos versionados: el id de la base va en `wrangler.local.jsonc`, que git ignora.
 
 ```bash
@@ -170,8 +173,18 @@ npx wrangler login              # abre el navegador para autorizar tu cuenta de 
 node herramientas/desplegar.mjs # publica en https://gchat.<tu-subdominio>.workers.dev y lo prueba
 ```
 
-Para que la hoja se sincronice sola, en Google Sheets usa Archivo > Compartir > Publicar en la web >
-CSV y pon esa URL en `GCHAT_HOJA_CSV`.
+### La hoja que actualiza los precios
+
+1. En Google Sheets crea una hoja vacía y usa *Archivo > Importar > Subir* con
+   [`tienda/catalogo.csv`](tienda/catalogo.csv).
+2. *Archivo > Compartir > Publicar en la web*, elige esa hoja y el formato *Valores separados por
+   comas (.csv)*, y copia el enlace.
+3. Pega el enlace en `GCHAT_HOJA_CSV`, dentro de `wrangler.jsonc`, y corre
+   `node herramientas/desplegar.mjs`: la importa en ese momento y muestra las filas con error.
+
+Desde ahí manda la hoja: el Worker la lee cada 6 horas y lo que cambies ahí cambia en la vitrina, en UCP
+y en MCP. Los datos del negocio (horario, WhatsApp, lema) siguen en `tienda/negocio.json`. Las fotos
+propias van en `publico/medios/` y se citan como `/medios/archivo.webp`.
 
 ## Variables de entorno
 
@@ -181,7 +194,8 @@ CSV y pon esa URL en `GCHAT_HOJA_CSV`.
 | `GCHAT_TOKEN_ADMIN`  | vacío                   | Token de `/admin` (mínimo 32 caracteres). Vacío = administración apagada.               |
 | `GCHAT_ORIGENES_MCP` | vacío                   | Orígenes de navegador aceptados en `/mcp`, separados por coma.                          |
 | `GCHAT_DB`           | `./datos/gchat.db`      | Archivo SQLite (solo Node).                                                             |
-| `GCHAT_HOJA_CSV`     | vacío                   | Hoja publicada como CSV (solo Worker, cada 6 h).                                        |
+| `GCHAT_HOJA_CSV`     | vacío                   | Hoja publicada como CSV. El Worker la lee cada 6 h; en Node, con `/admin/sincronizar`.  |
+| `GCHAT_PUBLICO`      | `./publico`             | Carpeta de fotos y fuentes (solo Node; en Cloudflare son *assets*).                     |
 | `PORT`, `HOST`       | `8787`, `127.0.0.1`     | Servidor de Node (en Docker, `0.0.0.0`).                                                |
 
 Copia `.env.example` como `.env` para usar en local. Nunca subas `.env`.
@@ -199,7 +213,8 @@ Copia `.env.example` como `.env` para usar en local. Nunca subas `.env`.
 | `GET /llms.txt`, `/sitemap.xml`, `/robots.txt` | Para agentes y buscadores.                                                            |
 | `PUT /admin/negocio`                           | JSON del negocio. `Authorization: Bearer <token>`.                                    |
 | `PUT /admin/catalogo`                          | CSV del catálogo (máx. 2 MB). Devuelve errores por fila.                              |
-| `GET /admin/estado`                            | Negocio y última importación.                                                         |
+| `POST /admin/sincronizar`                      | Lee la hoja en este momento. 409 si no hay hoja configurada.                          |
+| `GET /admin/estado`                            | Negocio, última importación y si hay hoja configurada.                                |
 | `GET /salud`                                   | Para el healthcheck de Docker.                                                        |
 
 Ejemplo de búsqueda UCP:
@@ -207,19 +222,23 @@ Ejemplo de búsqueda UCP:
 ```bash
 curl -s -X POST http://localhost:8787/ucp/catalog/search \
   -H 'UCP-Agent: profile="https://agente.example/.well-known/ucp"' \
-  -d '{"catalog":{"query":"torta","filters":{"price":{"max":2000}},"pagination":{"limit":5}}}'
+  -d '{"catalog":{"query":"sistema","filters":{"price":{"max":30000}},"pagination":{"limit":5}}}'
 ```
 
 ## Tests y cobertura
 
 ```bash
-npm test          # 90 pruebas
+npm test          # 135 pruebas
 npm run cobertura # mínimo exigido en CI: 90 % de líneas y 85 % de ramas
 ```
 
-Cobertura actual: **98,6 % de líneas, 89,2 % de ramas**. Las pruebas cubren, entre otras cosas:
+Cobertura actual: **99,1 % de líneas, 88,9 % de ramas**. Las pruebas cubren, entre otras cosas:
 
-- Precios en todos los formatos que usa una pyme y rechazo de los ambiguos (`1.2.3`, `doce`).
+- La tienda publicada: los once servicios con su precio, sin filas con error, y cada pedido al
+  WhatsApp correcto.
+- Precios en todos los formatos que usa una pyme, "desde" y al mes, y rechazo de los ambiguos (`1.2.3`).
+- Que un pago mensual nunca se sume al pago único, en WhatsApp y en MCP.
+- Una base de la versión anterior se actualiza sin perder el catálogo.
 - CSV con comillas, saltos de línea dentro de un campo, BOM y punto y coma.
 - Filas con errores que no detienen la importación; ids estables entre importaciones.
 - Búsqueda sin tildes, plurales, caída a OR, filtros, paginación y transacción que se revierte.
@@ -240,7 +259,7 @@ Cada push a `main` que pasa el CI dispara `.github/workflows/desplegar.yml`:
 
 1. Crea la base D1 `gchat` la primera vez y aplica las migraciones.
 2. Despliega el Worker en `https://gchat.<tu-cuenta>.workers.dev` y guarda el token de administración.
-3. Si el catálogo está vacío, carga el negocio de ejemplo.
+3. Carga la tienda de `tienda/`; si ya hay una hoja conectada, sincroniza la hoja y no toca lo demás.
 4. **Prueba la URL pública de punta a punta** con `herramientas/prueba_en_vivo.sh`: vitrina, perfil
    UCP, búsqueda UCP por REST y MCP con el cliente oficial del protocolo (el mismo SDK que usan los
    asistentes). Si algo falla, el despliegue queda en rojo.
@@ -263,7 +282,7 @@ vivo contra tu Docker local: `bash herramientas/prueba_en_vivo.sh http://localho
 ## Seguridad aplicada
 
 - Vitrina sin JavaScript, escape de todo texto del negocio y `Content-Security-Policy: default-src 'none'`
-  (solo estilos y fuente del mismo origen; sin estilos en línea ni CDN externos).
+  (solo estilos, fuentes e imágenes propias o https; sin estilos en línea ni CDN de código).
 - Limpieza de caracteres invisibles que se usan para esconder instrucciones a los modelos.
 - Herramientas MCP de solo lectura: ninguna envía mensajes, cobra ni modifica el catálogo.
 - `/admin` apagado sin token; comparación en tiempo constante; protección contra DNS rebinding en `/mcp`.
@@ -281,26 +300,30 @@ vivo contra tu Docker local: `bash herramientas/prueba_en_vivo.sh http://localho
 - **La hoja manda.** Cada importación reemplaza todo en una transacción, porque la pyme corrige en
   la hoja y no en un panel.
 - **Precios en centavos enteros.** Evitan errores de coma flotante y es lo que pide UCP.
-- **Fuente dentro del Worker.** Plus Jakarta Sans (27 KB, solo latín) se sirve desde el mismo origen
-  con caché de un año: el diseño se ve igual en todos los equipos sin depender de un CDN y la CSP
-  sigue cerrada.
+- **El "desde" nunca se pierde.** Un `24000` sin contexto es un precio final para un agente. Por eso
+  va como aviso estándar de UCP, como `minPrice` en JSON-LD y escrito en el mensaje de WhatsApp.
+- **Fuentes y fotos del mismo origen.** El diseño se ve igual en todos los equipos sin depender de un
+  CDN y la CSP sigue cerrada.
+- **La puerta es un dibujo 3D.** La portada y el logo salen de `arte/puerta.py` (Blender): es la
+  aldaba del logo, en latón, sobre madera pintada. No es una foto ni un trabajo hecho para un cliente.
 
 ## Roadmap
 
 - [x] Semana 1: importador, búsqueda, UCP REST, MCP, vitrina, CLI, Docker, Worker y CI.
 - [ ] Semana 2: panel para subir la hoja, validación con esquemas oficiales de UCP, demo con un
       asistente real, límite de peticiones.
-- [ ] Semana 3: piloto con un negocio de Cuenca, varios negocios por instancia, métricas de consultas
-      de agentes.
+- [x] Primer negocio real: Aldaba Software, con sus servicios y precios.
+- [ ] Semana 3: varios negocios por instancia, métricas de consultas de agentes.
 
 ## Fuentes de datos y licencias
 
 - Código: MIT ([LICENSE](LICENSE)).
-- Fuente Plus Jakarta Sans: SIL Open Font License 1.1 ([assets/fuentes/OFL.txt](assets/fuentes/OFL.txt)).
-- Fotos de la tienda de ejemplo: [Unsplash](https://unsplash.com/license) (licencia Unsplash), de
-  Intrepid, Taylor Kiser, Ivana M., Rodrigo Rodrigues, Ana Beatriz, Mimi Thian, Krisztina Papp,
-  Charmil Gandhi y Rachael Gorjestani. Se enlazan desde su CDN, como pide Unsplash.
-- El negocio "Dulces de la Esquina", su catálogo y su número de WhatsApp son ficticios.
+- Fuentes Young Serif, Bricolage Grotesque y Plus Jakarta Sans: SIL Open Font License 1.1
+  ([assets/fuentes](assets/fuentes)).
+- Servicios, precios (confirmados el 24 de diciembre de 2026), lema y contacto: Aldaba Software. Las
+  descripciones salen de [su web](https://aldaba-software.netlify.app/) y de su tríptico.
+- La puerta y la aldaba: dibujo propio en 3D, con el código en [arte/puerta.py](arte/puerta.py).
+- `test/datos/` tiene un negocio inventado. Solo lo usan las pruebas automáticas.
 - Especificaciones: UCP (ucp.dev), Model Context Protocol, schema.org y WhatsApp "click to chat".
   Fuentes completas en [docs/investigacion.md](docs/investigacion.md).
 

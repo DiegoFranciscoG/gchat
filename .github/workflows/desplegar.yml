@@ -78,21 +78,11 @@ jobs:
           test -n "$url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
-      - name: Cargar el ejemplo si el catálogo está vacío
+      - name: Cargar la tienda (o sincronizar la hoja, si ya manda ella)
         if: steps.secretos.outputs.listo == 'true'
         env:
           URL: ${{ steps.desplegar.outputs.url }}
-        run: |
-          for i in 1 2 3 4 5 6; do curl -fsS "$URL/salud" >/dev/null && break; sleep 5; done
-          estado=$(curl -fsS "$URL/admin/estado" -H "authorization: Bearer $GCHAT_TOKEN_ADMIN")
-          if [ "$(echo "$estado" | jq '.ultima_importacion')" = "null" ]; then
-            curl -fsS -X PUT "$URL/admin/negocio" -H "authorization: Bearer $GCHAT_TOKEN_ADMIN" \
-              --data-binary @ejemplos/negocio.json >/dev/null
-            curl -fsS -X PUT "$URL/admin/catalogo" -H "authorization: Bearer $GCHAT_TOKEN_ADMIN" \
-              --data-binary @ejemplos/catalogo.csv | jq '{productos, variantes}'
-          else
-            echo "El catálogo ya tiene datos: no se toca."
-          fi
+        run: node herramientas/cargar_tienda.mjs "$URL"
 
       - name: Prueba en vivo (vitrina, UCP y MCP con el cliente oficial)
         if: steps.secretos.outputs.listo == 'true'

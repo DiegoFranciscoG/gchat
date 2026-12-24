@@ -88,6 +88,7 @@ describe("servicio", () => {
       urlBase: "http://localhost:8787",
       tokenAdmin: null,
       origenesMcp: [],
+      hojaCsv: null,
     });
     expect(
       leerConfig({

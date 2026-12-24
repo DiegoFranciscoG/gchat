@@ -67,6 +67,13 @@ proveedores (empresas que venden herramientas) se marcan como tales.
 - **Cloudflare D1.** Máximo 100 parámetros por consulta, sentencias de hasta 100 KB y bases de hasta
   500 MB en el plan gratuito (Cloudflare Docs, _D1 limits_).
 
+- **Precios de partida y mensuales.** El esquema de catálogo de UCP pide `price` y `price_range` exactos
+  y no define "desde", estimados ni cobros periódicos; sí define avisos con `presentation: "disclosure"`,
+  que quien muestre el producto debe enseñar junto a lo que señala `path` (ucp.dev, catálogo,
+  consultado el 24 dic 2026). GChat usa ese aviso y repite el dato en su extensión.
+  - En schema.org, `PriceSpecification.minPrice` es el valor mínimo y `UnitPriceSpecification` lleva la
+    unidad de cobro (`MON` y `ANN`, códigos UN/CEFACT).
+
 ## 5. Supuestos y lo que no se pudo verificar
 
 - **Pago fuera del protocolo.** GChat publica `payment_handlers: {}` y no implementa checkout: el
@@ -80,9 +87,10 @@ proveedores (empresas que venden herramientas) se marcan como tales.
 - **Rutas del perfil.** Las URLs `spec` de cada servicio siguen el patrón de las páginas 2026-08-25.
   Falta validar el perfil con una herramienta oficial de conformidad de UCP.
 - **FTS5 en D1.** La página de límites de D1 no lo menciona; se probó en D1 local (wrangler dev) y en
-  la base D1 de producción (20 dic 2026): `MATCH '"cafe"*'` encuentra "Café de altura" con BM25.
-- **El número de WhatsApp del ejemplo es ficticio** (0990000000) y el negocio "Dulces de la Esquina"
-  no existe.
+  la base D1 de producción (20 dic 2026): `MATCH '"cafe"*'` encuentra "Café" con BM25.
+- **Datos de la tienda publicada.** Los once precios los confirmó Aldaba Software el 24 dic 2026. Las
+  descripciones de menú digital, membresías y limpieza de datos se redactaron a partir del nombre del
+  servicio, porque su web no los detalla.
 
 ## Fuentes
 
@@ -95,6 +103,8 @@ proveedores (empresas que venden herramientas) se marcan como tales.
 - The Agent Report, "AI Agent Funding Q3 2026: 20 Rounds, $1.32B", 9 sep 2026.
 - Crunchbase News, "LatAm Startup Funding Jumps 26% In Q3", 19 oct 2026.
 - ucp.dev: especificación 2026-08-25 (catálogo REST), 2026-04-08 (overview, búsqueda y enlace MCP).
+- ucp.dev, _Catalog Capability_ (esquemas de producto, variante y mensajes), consultado el 24 dic 2026.
+- schema.org, _PriceSpecification_ y _UnitPriceSpecification_.
 - Google Search Central, _Merchant listing (Product, Offer) structured data_.
 - WhatsApp, centro de ayuda, "How to use click to chat".
 - Cloudflare Docs, _D1 limits_.

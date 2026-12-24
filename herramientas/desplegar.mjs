@@ -1,16 +1,15 @@
 // Publica GChat en la cuenta de Cloudflare con la que iniciaste sesión (npx wrangler login),
 // sin tocar archivos versionados. Pasos: busca o crea la base D1 "gchat" en esa cuenta,
 // arma wrangler.local.jsonc (ignorado por git) con su id, aplica migraciones, despliega,
-// guarda el token de administración como secreto, carga la tienda de ejemplo si está vacía
-// y corre la prueba en vivo (vitrina, UCP y MCP con el cliente oficial).
-// Uso: node herramientas/desplegar.mjs [--ejemplo]
-//   --ejemplo vuelve a cargar la tienda de ejemplo aunque el catálogo ya tenga datos.
+// guarda el token de administración como secreto, carga la tienda de tienda/ (o sincroniza la
+// hoja, si ya manda ella) y corre la prueba en vivo (vitrina, UCP y MCP con el cliente oficial).
+// Uso: node herramientas/desplegar.mjs
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { cargarTienda } from "./cargar_tienda.mjs";
 
 const CONFIG_LOCAL = "wrangler.local.jsonc";
-const recargarEjemplo = process.argv.includes("--ejemplo");
 const esWindows = process.platform === "win32";
 
 function wrangler(args, { entrada, mostrar = true } = {}) {
@@ -76,36 +75,8 @@ wrangler(["secret", "put", "GCHAT_TOKEN_ADMIN", "-c", CONFIG_LOCAL], {
   mostrar: false,
 });
 
-console.log("5) Tienda de ejemplo");
-const auth = { authorization: `Bearer ${token}` };
-let estado;
-for (let i = 0; i < 12; i++) {
-  try {
-    const r = await fetch(`${url}/admin/estado`, { headers: auth });
-    if (r.ok) {
-      estado = await r.json();
-      break;
-    }
-  } catch {}
-  await new Promise((ok) => setTimeout(ok, 5000));
-}
-if (!estado) throw new Error(`${url} no responde todavía; espera un minuto y vuelve a correr esto`);
-if (recargarEjemplo || estado.ultima_importacion == null) {
-  for (const [ruta, archivo] of [
-    ["negocio", "ejemplos/negocio.json"],
-    ["catalogo", "ejemplos/catalogo.csv"],
-  ]) {
-    const r = await fetch(`${url}/admin/${ruta}`, {
-      method: "PUT",
-      headers: auth,
-      body: readFileSync(archivo),
-    });
-    if (!r.ok) throw new Error(`carga de ${ruta}: HTTP ${r.status}`);
-  }
-  console.log("   cargada");
-} else {
-  console.log("   ya tenía datos: no se toca");
-}
+console.log("5) Tienda");
+await cargarTienda(url, token);
 
 console.log("6) Prueba en vivo");
 const texto = async (ruta, init) => {

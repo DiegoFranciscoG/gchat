@@ -1,5 +1,5 @@
 # Etapa 1: compila TypeScript y deja solo las dependencias de ejecución.
-FROM node:24.24.0-trixie-slim AS construir
+FROM node:26.15.1-trixie-slim AS construir
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
